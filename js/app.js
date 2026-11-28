@@ -85,13 +85,23 @@ export function render(opts = {}) {
 function stopData() { unsubs.forEach((u) => u && u()); unsubs = []; }
 function onErr(e) { console.error(e); toast(store.backend.errorText(e), "err"); }
 
+// Lỗi khi tải dữ liệu (vd: quyền chưa kịp cập nhật trên máy chủ) -> tự thử lại vài lần
+let retryTimer = null, retries = 0;
+function dataErr(e) {
+  console.error(e);
+  if (retries >= 4) { toast(store.backend.errorText(e), "err"); return; }
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => { if (phase === "app") { retries++; startData(); } }, 1500 * (retries + 1));
+}
+
 function startData() {
   stopData();
   const b = store.backend;
-  unsubs.push(b.watchCol("players", (x) => { store.players = x; store.loaded.players = true; render(); }, onErr));
-  unsubs.push(b.watchCol("matches", (x) => { store.matches = x; store.loaded.matches = true; render(); }, onErr));
-  unsubs.push(b.watchDoc("settings", "app", (x) => { store.settings = { minMatches: 5, ...(x || {}) }; render(); }, onErr));
-  if (isAdmin()) unsubs.push(b.watchCol("users", (x) => { store.users = x; render(); }, onErr));
+  const ok = () => { retries = 0; };
+  unsubs.push(b.watchCol("players", (x) => { ok(); store.players = x; store.loaded.players = true; render(); }, dataErr));
+  unsubs.push(b.watchCol("matches", (x) => { ok(); store.matches = x; store.loaded.matches = true; render(); }, dataErr));
+  unsubs.push(b.watchDoc("settings", "app", (x) => { store.settings = { minMatches: 5, ...(x || {}) }; render(); }, dataErr));
+  if (isAdmin()) unsubs.push(b.watchCol("users", (x) => { store.users = x; render(); }, dataErr));
 }
 
 async function boot() {
@@ -114,6 +124,8 @@ async function boot() {
         try { await store.backend.createOwnProfile(user.uid, user.username, user.username); } catch (e) { onErr(e); }
         return;
       }
+      // Hồ sơ vừa tạo, máy chủ chưa xác nhận -> chờ, tránh bị từ chối quyền khi tải dữ liệu
+      if (p._pending && wasApproved !== true) return;
       store.profile = p;
       const approved = p.status === "approved";
       phase = approved ? "app" : "status";

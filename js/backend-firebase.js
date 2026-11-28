@@ -102,7 +102,8 @@ export const backend = {
   },
 
   watchDoc(col, id, cb, onErr) {
-    return onSnapshot(doc(db, col, id), (s) => cb(s.exists() ? normalize(s) : null), onErr);
+    return onSnapshot(doc(db, col, id), { includeMetadataChanges: true },
+      (s) => cb(s.exists() ? { ...normalize(s), _pending: s.metadata.hasPendingWrites } : null), onErr);
   },
   watchCol(col, cb, onErr) {
     return onSnapshot(collection(db, col), (qs) => cb(qs.docs.map(normalize)), onErr);
