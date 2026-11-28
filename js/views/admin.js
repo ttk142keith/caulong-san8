@@ -1,4 +1,5 @@
 import { store, playersById, pname } from "../store.js";
+import { icon, medal } from "../icons.js";
 import { matchResult, matchOrder } from "../stats.js";
 import { esc, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
 import { render as rerender } from "../app.js";
@@ -16,7 +17,7 @@ export function renderAdmin() {
   return `
   <h2 class="h">Quản trị</h2>
 
-  <h3 class="h3">⏳ Chờ duyệt ${pending.length ? `<span class="badge inline">${pending.length}</span>` : ""}</h3>
+  <h3 class="h3">${icon("clock")} Chờ duyệt ${pending.length ? `<span class="badge inline">${pending.length}</span>` : ""}</h3>
   <div class="card flush">
     ${pending.length ? pending.map((u) => `
       <div class="urow">
@@ -26,8 +27,8 @@ export function renderAdmin() {
       </div>`).join("") : `<p class="pad muted">Không có yêu cầu nào.</p>`}
   </div>
 
-  <div class="row between center-y"><h3 class="h3">👤 Tài khoản (${others.length})</h3>
-    <button class="btn sm ${showCreate ? "ghost" : "primary"}" id="toggleCreate">${showCreate ? "Đóng" : "＋ Tạo tài khoản"}</button></div>
+  <div class="row between center-y"><h3 class="h3">${icon("users")} Tài khoản (${others.length})</h3>
+    <button class="btn sm ${showCreate ? "ghost" : "primary"}" id="toggleCreate">${showCreate ? "Đóng" : icon("userPlus") + " Tạo tài khoản"}</button></div>
   ${showCreate ? `
   <form class="card stack-s" id="createForm" autocomplete="off">
     <label class="field"><span>Tên hiển thị</span><input name="cDisplay" required maxlength="40"></label>
@@ -42,28 +43,28 @@ export function renderAdmin() {
       const [label, cls] = STATUS[u.status] || [u.status, ""];
       const me = u.id === store.user.uid;
       return `<div class="urow">
-        <div class="grow"><div class="pname">${esc(u.displayName)} ${u.role === "admin" ? `<span class="tag">🛡️ Admin</span>` : ""} ${me ? `<span class="tag muted">bạn</span>` : ""}</div>
+        <div class="grow"><div class="pname">${esc(u.displayName)} ${u.role === "admin" ? `<span class="tag">${icon("shield")} Admin</span>` : ""} ${me ? `<span class="tag muted">bạn</span>` : ""}</div>
           <div class="small muted">@${esc(u.username)} · <span class="st ${cls}">${label}</span></div></div>
-        ${me ? "" : `<button class="icon-btn" data-umenu="${u.id}" aria-label="Thao tác">⋯</button>`}
+        ${me ? "" : `<button class="icon-btn" data-umenu="${u.id}" aria-label="Thao tác">${icon("more")}</button>`}
       </div>`;
     }).join("")}
   </div>
 
-  <h3 class="h3">⚙️ Cài đặt</h3>
+  <h3 class="h3">${icon("sliders")} Cài đặt</h3>
   <form class="card stack-s" id="settingsForm">
     <label class="field"><span>Số trận tối thiểu để được xếp hạng tổng / tháng</span>
       <input name="minMatches" type="number" inputmode="numeric" min="0" max="100" value="${Number(store.settings.minMatches) || 0}"></label>
     <button class="btn">Lưu cài đặt</button>
   </form>
 
-  <h3 class="h3">💾 Dữ liệu</h3>
+  <h3 class="h3">${icon("database")} Dữ liệu</h3>
   <div class="card stack-s">
-    <button class="btn block" id="importExcel">📥 Nhập ${SEED_MATCHES.length} trận từ file Excel cũ</button>
+    <button class="btn block" id="importExcel">${icon("sheet")} Nhập ${SEED_MATCHES.length} trận từ file Excel cũ</button>
     <div class="row gap">
-      <button class="btn grow" id="expCsv">⬇️ Xuất CSV</button>
-      <button class="btn grow" id="expJson">⬇️ Sao lưu JSON</button>
+      <button class="btn grow" id="expCsv">${icon("download")} Xuất CSV</button>
+      <button class="btn grow" id="expJson">${icon("download")} Sao lưu JSON</button>
     </div>
-    <label class="btn block file-btn">♻️ Khôi phục từ file JSON<input type="file" accept="application/json,.json" id="impJson" hidden></label>
+    <label class="btn block file-btn">${icon("upload")} Khôi phục từ file JSON<input type="file" accept="application/json,.json" id="impJson" hidden></label>
     <p class="hint">Nhập Excel bỏ qua các trận đã có (cùng ngày, vòng, người chơi, tỷ số) nên bấm lại cũng không bị trùng.</p>
   </div>
   <hr class="sep">`;
@@ -121,9 +122,9 @@ function userMenu(uid) {
   wrap.className = "modal-wrap";
   wrap.innerHTML = `<div class="modal sheet">
     <h3>${esc(u.displayName)} <span class="muted small">@${esc(u.username)}</span></h3>
-    ${u.status === "approved" ? `<button class="btn block" data-a="role">${u.role === "admin" ? "⬇️ Hạ xuống Thành viên" : "🛡️ Cấp quyền Admin"}</button>` : ""}
-    ${u.status === "approved" ? `<button class="btn block" data-a="disable">🔒 Khóa tài khoản</button>` : `<button class="btn block" data-a="enable">✅ ${u.status === "disabled" ? "Mở khóa" : "Duyệt"}</button>`}
-    <button class="btn danger block" data-a="delete">🗑️ Xóa hồ sơ</button>
+    ${u.status === "approved" ? `<button class="btn block" data-a="role">${u.role === "admin" ? icon("arrowDown") + " Hạ xuống Thành viên" : icon("shield") + " Cấp quyền Admin"}</button>` : ""}
+    ${u.status === "approved" ? `<button class="btn block" data-a="disable">${icon("lock")} Khóa tài khoản</button>` : `<button class="btn block" data-a="enable">${icon("checkCircle")} ${u.status === "disabled" ? "Mở khóa" : "Duyệt"}</button>`}
+    <button class="btn danger block" data-a="delete">${icon("trash")} Xóa hồ sơ</button>
     <button class="btn ghost block" data-a="close">Đóng</button>
   </div>`;
   document.body.appendChild(wrap);

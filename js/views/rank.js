@@ -1,4 +1,5 @@
 import { store, playersById, pname } from "../store.js";
+import { icon, medal } from "../icons.js";
 import { playerTable, dayRankings, goldBoard } from "../stats.js";
 import { esc, pct, signed, fmtDate, fmtMonth, viCompare } from "../util.js";
 import { render as rerender } from "../app.js";
@@ -6,12 +7,15 @@ import { render as rerender } from "../app.js";
 let scope = "all";          // all | m:YYYY-MM | d:YYYY-MM-DD
 let sortKey = "rank";
 let sortDir = 1;            // 1 = mặc định (tốt nhất trước)
+let page = 0;               // trang hiện tại của bảng xếp hạng
+// Số VĐV mỗi trang (tham số ?ps= chỉ dùng để xem thử phân trang)
+const PAGE_SIZE = Number(new URLSearchParams(location.search).get("ps")) || 10;
 
 const SORTS = [
   ["rank", "Hạng"], ["rate", "% Thắng"], ["won", "Thắng"], ["diff", "Hiệu số"], ["played", "Số trận"], ["pf", "Điểm ghi"], ["name", "Tên"]
 ];
 
-export function setScope(s) { scope = s; sortKey = "rank"; sortDir = 1; }
+export function setScope(s) { scope = s; sortKey = "rank"; sortDir = 1; page = 0; }
 
 function scoped() {
   if (scope.startsWith("m:")) return store.matches.filter((m) => m.date?.startsWith(scope.slice(2)));
@@ -50,7 +54,7 @@ export function render() {
 
   if (!store.matches.length) {
     return `<h2 class="h">Bảng xếp hạng</h2>
-      <div class="empty card"><p>Chưa có trận đấu nào.</p><a class="btn primary" href="#/add">＋ Nhập trận đầu tiên</a></div>`;
+      <div class="empty card"><p>Chưa có trận đấu nào.</p><a class="btn primary" href="#/add">${icon("plus")} Nhập trận đầu tiên</a></div>`;
   }
 
   const qualified = rows.filter((r) => r.qualified);
@@ -71,10 +75,9 @@ export function render() {
       ${[1, 0, 2].filter((i) => podium[i]).map((i) => {
         const r = podium[i];
         return `<a href="#/player/${r.pid}" class="pod p${i + 1}">
-          <div class="medal">${["🥇", "🥈", "🥉"][i]}</div>
+          <div class="medal">${medal(i + 1, i === 0 ? 40 : 32)}</div>
           <div class="pname">${esc(pname(r.pid, map))}</div>
           <div class="big">${pct(r.rate)}</div>
-          <div class="small muted">${r.won}T-${r.lost}B · ${signed(r.diff)}</div>
         </a>`;
       }).join("")}
     </div>` : "";
@@ -85,9 +88,9 @@ export function render() {
 
   const rowHtml = (r) => `
     <a class="prow ${r.qualified ? "" : "dim"}" href="#/player/${r.pid}">
-      <div class="rk ${r.qualified && r.rank <= 3 ? "top" + r.rank : ""}">${r.qualified ? r.rank : "–"}</div>
+      ${r.qualified && r.rank <= 3 ? `<div class="rk m">${medal(r.rank, 26)}</div>` : `<div class="rk">${r.qualified ? r.rank : "–"}</div>`}
       <div class="pmain">
-        <div class="pname">${esc(pname(r.pid, map))} ${r.title ? `<span class="tag">${r.title}</span>` : ""}</div>
+        <div class="pname">${esc(pname(r.pid, map))} ${r.title ? `<span class="tag ${r.tk}">${r.title}</span>` : ""}</div>
         <div class="small muted">${r.played} trận · ${r.won}T-${r.lost}B · Ghi ${r.pf} / Mất ${r.pa}</div>
         <div class="form">${formDots(r.form)}</div>
       </div>
@@ -98,7 +101,17 @@ export function render() {
     </a>`;
 
   const unq = rows.length - qualified.length;
-  const listHtml = `<div class="card flush">${list.map(rowHtml).join("")}</div>
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  if (page >= pages) page = pages - 1;
+  const from = page * PAGE_SIZE, shown = list.slice(from, from + PAGE_SIZE);
+  const pager = pages > 1 ? `<nav class="pager" aria-label="Phân trang">
+      <button class="pg" data-page="${page - 1}" ${page === 0 ? "disabled" : ""} aria-label="Trang trước">${icon("back")}</button>
+      ${Array.from({ length: pages }, (_, i) => `<button class="pg ${i === page ? "on" : ""}" data-page="${i}" aria-label="Trang ${i + 1}">${i + 1}</button>`).join("")}
+      <button class="pg" data-page="${page + 1}" ${page === pages - 1 ? "disabled" : ""} aria-label="Trang sau">${icon("next")}</button>
+    </nav>
+    <p class="pager-info">VĐV ${from + 1}–${from + shown.length} / ${list.length}</p>` : "";
+  const listHtml = `<div class="card flush" id="rankList">${shown.map(rowHtml).join("")}</div>
+    ${pager}
     ${unq && min ? `<p class="hint">Mờ: chưa đủ ${min} trận nên chưa xếp hạng (${unq} VĐV). Admin có thể đổi số trận tối thiểu.</p>` : ""}
     <p class="hint">Xếp hạng: ${min ? `đủ ${min} trận → ` : ""}Tỉ lệ thắng → Hiệu số. Chấm màu: phong độ 5 trận gần nhất.</p>`;
 
@@ -107,16 +120,16 @@ export function render() {
     const gb = goldBoard(ms).filter((g) => g.top1 || g.top2 || g.top3);
     const dr = dayRankings(ms);
     extra = `
-      ${gb.length ? `<h3 class="h3">🏅 Bảng vàng — số lần Top buổi</h3>
+      ${gb.length ? `<h3 class="h3">${icon("award")} Bảng vàng — số lần Top buổi</h3>
       <div class="card flush">
-        <div class="trow thead"><span>VĐV</span><span>🥇</span><span>🥈</span><span>🥉</span><span>Buổi</span></div>
+        <div class="trow thead"><span>VĐV</span><span>${medal(1, 16)}</span><span>${medal(2, 16)}</span><span>${medal(3, 16)}</span><span>Buổi</span></div>
         ${gb.map((g) => `<a class="trow" href="#/player/${g.pid}"><span class="pname">${esc(pname(g.pid, map))}</span><span>${g.top1}</span><span>${g.top2}</span><span>${g.top3}</span><span class="muted">${g.days}</span></a>`).join("")}
       </div>` : ""}
-      <h3 class="h3">📅 Từng buổi</h3>
+      <h3 class="h3">${icon("calendar")} Từng buổi</h3>
       <div class="card flush">
         ${dr.map((d) => `<button class="drow" data-day="${d.date}">
           <div><b>${fmtDate(d.date, true)}</b><div class="small muted">${d.matches} trận · ${d.players} VĐV</div></div>
-          <div class="small right">${d.top.map((pid, i) => `${["🥇", "🥈", "🥉"][i]} ${esc(pname(pid, map))}`).join("<br>")}</div>
+          <div class="small right">${d.top.map((pid, i) => `<span class="dtop">${esc(pname(pid, map))} ${medal(i + 1, 14)}</span>`).join("")}</div>
         </button>`).join("")}
       </div>`;
   }
@@ -129,7 +142,13 @@ export function bind(el) {
   el.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.sort;
     if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+    page = 0;
     rerender({ fresh: true });
+  }));
+  el.querySelectorAll("[data-page]").forEach((b) => b.addEventListener("click", () => {
+    page = Number(b.dataset.page);
+    rerender({ fresh: true });
+    document.querySelector(".chips.scroll")?.scrollIntoView({ block: "start", behavior: "smooth" });
   }));
   el.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => {
     setScope("d:" + b.dataset.day); rerender({ fresh: true });

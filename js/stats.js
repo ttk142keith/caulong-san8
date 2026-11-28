@@ -49,10 +49,10 @@ export function playerTable(matches, minMatches = 0) {
   rows.forEach((r) => {
     r.title = "";
     if (!r.qualified) return;
-    if (r.rank === 1) r.title = "🥇 Vua Sân";
-    else if (r.rank === 2) r.title = "🥈 Á Quân";
-    else if (r.rank === 3) r.title = "🥉 Hạng Ba";
-    else if (q.length >= 4 && r === q[q.length - 1]) r.title = "🪵 Cây Vợt Gỗ";
+    if (r.rank === 1) { r.title = "Vua Sân"; r.tk = "gold"; }
+    else if (r.rank === 2) { r.title = "Á Quân"; r.tk = "silver"; }
+    else if (r.rank === 3) { r.title = "Hạng Ba"; r.tk = "bronze"; }
+    else if (q.length >= 4 && r === q[q.length - 1]) { r.title = "Cây Vợt Gỗ"; r.tk = "wood"; }
   });
   return rows;
 }

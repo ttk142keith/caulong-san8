@@ -39,7 +39,12 @@ function load() {
 let state = load();
 function save(s = state) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
 function emit() { save(); for (const l of listeners) l(); }
-function currentUid() { try { return localStorage.getItem(SESSION); } catch { return null; } }
+// ?as=admin | demo | khach | none : chỉ dùng cho trang xem trước thiết kế
+const AS = new URLSearchParams(location.search).get("as");
+function currentUid() {
+  if (AS) return AS === "none" ? null : "u_" + AS;
+  try { return localStorage.getItem(SESSION); } catch { return null; }
+}
 function setSession(uid) { try { uid ? localStorage.setItem(SESSION, uid) : localStorage.removeItem(SESSION); } catch {} }
 function emitAuth() {
   const uid = currentUid(); const u = uid && state.users[uid];

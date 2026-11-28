@@ -1,4 +1,5 @@
 import { APP, DEMO_MODE } from "./config.js";
+import { icon, medal } from "./icons.js";
 import { store, isAdmin } from "./store.js";
 import { esc, toast } from "./util.js";
 import * as authView from "./views/auth.js";
@@ -45,21 +46,21 @@ function restoreInputs(root, snap) {
 
 function shell(inner, routeName) {
   const pending = isAdmin() ? store.users.filter((u) => u.status === "pending").length : 0;
-  const tab = (r, icon, label, extra = "") =>
+  const tab = (r, ic, label, extra = "") =>
     `<a href="#/${r}" class="tab ${routeName === r || (r === "players" && routeName === "player") || (r === "me" && routeName === "admin") ? "on" : ""}">
-      <span class="ic">${icon}</span><span>${label}</span>${extra}</a>`;
+      <span class="ic">${icon(ic)}</span><span>${label}</span>${extra}</a>`;
   return `
   <header class="top">
-    <div class="brand"><span class="logo">🏸</span><span>${esc(APP.name)}</span></div>
-    ${DEMO_MODE ? `<span class="pill warn" title="Dữ liệu chỉ lưu trên máy này">DEMO</span>` : ""}
+    <div class="brand"><span class="logo">${icon("logo")}</span><span>${esc(APP.name)}</span></div>
+    ${DEMO_MODE && !new URLSearchParams(location.search).has("preview") ? `<span class="pill warn" title="Dữ liệu chỉ lưu trên máy này">DEMO</span>` : ""}
   </header>
   <main id="view" class="view">${inner}</main>
   <nav class="tabs">
-    ${tab("rank", "🏆", "Xếp hạng")}
-    ${tab("matches", "📋", "Trận đấu")}
-    <a href="#/add" class="tab add ${routeName === "add" ? "on" : ""}" aria-label="Nhập trận"><span class="plus">＋</span></a>
-    ${tab("players", "👥", "VĐV")}
-    ${tab("me", isAdmin() ? "🛡️" : "👤", isAdmin() ? "Quản trị" : "Tôi", pending ? `<b class="badge">${pending}</b>` : "")}
+    ${tab("rank", "trophy", "Xếp hạng")}
+    ${tab("matches", "list", "Trận đấu")}
+    <a href="#/add" class="tab add ${routeName === "add" ? "on" : ""}" aria-label="Nhập trận"><span class="plus">${icon("plus")}</span></a>
+    ${tab("players", "users", "VĐV")}
+    ${tab("me", isAdmin() ? "shield" : "user", isAdmin() ? "Quản trị" : "Tôi", pending ? `<b class="badge">${pending}</b>` : "")}
   </nav>`;
 }
 

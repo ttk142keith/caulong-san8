@@ -1,4 +1,5 @@
 import { store, playersById, pname, canEditMatch, isAdmin } from "../store.js";
+import { icon, medal } from "../icons.js";
 import { matchResult, validateMatch } from "../stats.js";
 import { esc, fmtDate, todayISO, toast, confirmBox, promptBox, fold } from "../util.js";
 import { render as rerender, go } from "../app.js";
@@ -87,7 +88,7 @@ function resultText() {
   if (!r.winner) return `<span class="muted">Chưa xác định đội thắng</span>`;
   const names = (side) => draft[side.toLowerCase()].filter(Boolean).map((p) => pname(p)).join(" · ") || "Đội " + side;
   const sc = draft.bestOf === 3 ? `${Math.max(r.setsA, r.setsB)}-${Math.min(r.setsA, r.setsB)} (set)` : `${Math.max(r.ptsA, r.ptsB)}-${Math.min(r.ptsA, r.ptsB)}`;
-  return `🏆 <b>${esc(names(r.winner))}</b> thắng ${sc}`;
+  return `${icon("trophy")} <b>${esc(names(r.winner))}</b> thắng ${sc}`;
 }
 
 export function render(r) {
@@ -108,7 +109,7 @@ export function render(r) {
     const pid = getSlot(s);
     return `<button type="button" class="slot ${draft.active === s ? "active" : ""} ${pid ? "filled" : ""}" data-slot="${s}">
       ${pid ? esc(pname(pid, map)) : `<span class="muted">${label}</span>`}
-      ${pid ? `<span class="x" data-clear="${s}" aria-label="Bỏ chọn">×</span>` : ""}
+      ${pid ? `<span class="x" data-clear="${s}" aria-label="Bỏ chọn">${icon("x")}</span>` : ""}
     </button>`;
   };
   const players = orderedPlayers();
@@ -123,13 +124,13 @@ export function render(r) {
     <h2 class="h">${editing ? "Sửa trận" : "Nhập trận"}</h2>
     ${editing ? `<a class="btn ghost sm" href="#/matches">Hủy</a>` : ""}
   </div>
-  ${last && !editing ? `<div class="saved"><div class="small"><b>✅ Vừa lưu</b> · <a href="#/matches">xem danh sách</a></div>${matchCard(last, map)}</div>` : ""}
+  ${last && !editing ? `<div class="saved"><div class="small"><b>${icon("checkCircle")} Vừa lưu</b> · <a href="#/matches">xem danh sách</a></div>${matchCard(last, map)}</div>` : ""}
 
   <div class="card stack-s">
     <div class="row gap">
       <label class="field grow"><span>Ngày</span><input type="date" name="date" value="${draft.date}" max="${todayISO()}"></label>
       <div class="field"><span>Vòng</span>
-        <div class="stepper"><button type="button" data-round="-1" aria-label="Giảm vòng">−</button><b>${draft.round}</b><button type="button" data-round="1" aria-label="Tăng vòng">＋</button></div>
+        <div class="stepper"><button type="button" data-round="-1" aria-label="Giảm vòng">${icon("minus")}</button><b>${draft.round}</b><button type="button" data-round="1" aria-label="Tăng vòng">${icon("plus")}</button></div>
       </div>
     </div>
     <div class="seg">
@@ -141,17 +142,17 @@ export function render(r) {
   <div class="card stack-s">
     <div class="teams">
       <div class="tside A"><div class="tlabel">Đội A</div>${slot("a0", "Người 1")}${slot("a1", "Người 2")}</div>
-      <button type="button" class="vs" id="swapBtn" title="Đổi bên">⇄</button>
+      <button type="button" class="vs" id="swapBtn" title="Đổi bên" aria-label="Đổi bên">${icon("swap")}</button>
       <div class="tside B"><div class="tlabel">Đội B</div>${slot("b0", "Người 1")}${slot("b1", "Người 2")}</div>
     </div>
     <p class="hint">${draft.active ? "Chạm tên VĐV bên dưới để điền vào ô đang chọn." : "Chạm vào ô để đổi người. Đánh đơn: để trống Người 2 cả 2 đội."}</p>
-    ${players.length > 14 ? `<input class="input" name="pfilter" placeholder="🔍 Tìm VĐV…" autocomplete="off">` : ""}
+    ${players.length > 14 ? `<input class="input" name="pfilter" placeholder="Tìm VĐV…" autocomplete="off">` : ""}
     <div class="chips wrap pick" id="pickList">
       ${players.map((p) => `<button type="button" class="chip ${where.get(p.id) ? "in" + where.get(p.id) : ""}" data-pick="${p.id}" data-fold="${esc(fold(p.name))}">
-        ${p.today ? "● " : ""}${esc(p.name)}${where.get(p.id) ? ` <small>${where.get(p.id)}</small>` : ""}</button>`).join("")}
-      <button type="button" class="chip add" id="newPlayer">＋ VĐV mới</button>
+        ${p.today ? `<i class="today"></i>` : ""}${esc(p.name)}${where.get(p.id) ? ` <small>${where.get(p.id)}</small>` : ""}</button>`).join("")}
+      <button type="button" class="chip add" id="newPlayer">${icon("plus")} VĐV mới</button>
     </div>
-    ${players.some((p) => p.today) ? `<p class="hint">● đã chơi trong buổi ${fmtDate(draft.date)}</p>` : ""}
+    ${players.some((p) => p.today) ? `<p class="hint"><i class="today"></i> đã chơi trong buổi ${fmtDate(draft.date)}</p>` : ""}
   </div>
 
   <div class="card stack-s">
@@ -175,7 +176,7 @@ export function render(r) {
   </div>
 
   <div class="actions">
-    <button class="btn primary block lg" id="saveBtn" ${busy ? "disabled" : ""}>${busy ? "Đang lưu…" : editing ? "Lưu thay đổi" : "💾 Lưu trận"}</button>
+    <button class="btn primary block lg" id="saveBtn" ${busy ? "disabled" : ""}>${busy ? "Đang lưu…" : editing ? "Lưu thay đổi" : `${icon("save")} Lưu trận`}</button>
     ${editing ? `<button class="btn danger block" id="delBtn">Xóa trận</button>` : ""}
   </div>`;
 }

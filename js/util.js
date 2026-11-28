@@ -1,3 +1,22 @@
+import { icon } from "./icons.js";
+
+// Ô mật khẩu có nút con mắt ẩn/hiện
+export const pwField = (name, label, autocomplete) => `<label class="field"><span>${label}</span>
+  <span class="pw"><input name="${name}" type="password" required minlength="6" autocomplete="${autocomplete}">
+  <button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" title="Hiện/ẩn mật khẩu">${icon("eye")}</button></span></label>`;
+
+// Bấm con mắt: đổi giữa ẩn/hiện mật khẩu (gắn một lần cho cả trang)
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-eye]");
+  if (!b) return;
+  e.preventDefault();
+  const inp = b.parentElement.querySelector("input");
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  b.innerHTML = icon(show ? "eyeOff" : "eye");
+  b.setAttribute("aria-label", show ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+});
+
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 export const pct = (x) => Math.round((x || 0) * 100) + "%";

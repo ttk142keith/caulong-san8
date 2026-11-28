@@ -1,4 +1,5 @@
 import { store, playersById, pname, isAdmin } from "../store.js";
+import { icon, medal } from "../icons.js";
 import { playerTable, relations, matchOrder, dayRankings } from "../stats.js";
 import { esc, pct, signed, fold, toast, confirmBox, promptBox, viCompare } from "../util.js";
 import { render as rerender, go } from "../app.js";
@@ -23,8 +24,8 @@ function list() {
   const hiddenCount = store.players.filter((p) => p.active === false).length;
   return `
   <div class="row between center-y"><h2 class="h">Vận động viên</h2>
-    <button class="btn primary sm" id="addP">＋ Thêm</button></div>
-  <input class="input" name="q" placeholder="🔍 Tìm theo tên…" value="${esc(q)}" autocomplete="off">
+    <button class="btn primary sm" id="addP">${icon("plus")} Thêm</button></div>
+  <div class="search">${icon("search")}<input class="input" name="q" placeholder="Tìm theo tên…" value="${esc(q)}" autocomplete="off"></div>
   <div class="card flush">
     ${all.map((p) => {
       const s = stats.get(p.id);
@@ -84,15 +85,15 @@ function detail(pid) {
 
   const hist = mine.slice().reverse();
   return `
-  <a class="back" href="#/players">← VĐV</a>
+  <a class="back" href="#/players">${icon("back")} VĐV</a>
   <div class="card hero">
     <div class="avatar lg">${esc(p.name.slice(0, 1).toUpperCase())}</div>
     <div class="grow">
       <h2 class="h">${esc(p.name)} ${p.active === false ? `<span class="tag muted">ẩn</span>` : ""}</h2>
-      <div class="muted small">${overall?.qualified ? `Hạng ${overall.rank} tổng` : "Chưa đủ trận để xếp hạng"}${overall?.title ? " · " + overall.title : ""}</div>
-      ${streak > 1 ? `<div class="small ${kind === "W" ? "pos" : "neg"}">${kind === "W" ? "🔥 Chuỗi thắng" : "❄️ Chuỗi thua"} ${streak} trận</div>` : ""}
+      <div class="muted small">${overall?.qualified ? `Hạng ${overall.rank} tổng` : "Chưa đủ trận để xếp hạng"}${overall?.title ? ` · <span class="tag ${overall.tk}">${overall.title}</span>` : ""}</div>
+      ${streak > 1 ? `<div class="small ${kind === "W" ? "pos" : "neg"}">${kind === "W" ? icon("flame") + " Chuỗi thắng" : icon("trendDown") + " Chuỗi thua"} ${streak} trận</div>` : ""}
     </div>
-    ${isAdmin() ? `<button class="icon-btn" id="pMenu" aria-label="Quản lý VĐV">⋯</button>` : ""}
+    ${isAdmin() ? `<button class="icon-btn" id="pMenu" aria-label="Quản lý VĐV">${icon("more")}</button>` : ""}
   </div>
   <div class="grid4">
     <div class="kpi"><b>${s.played}</b><span>Trận</span></div>
@@ -104,12 +105,12 @@ function detail(pid) {
     <div><span>Thắng – Thua</span><b>${s.won} – ${s.lost}</b></div>
     <div><span>Điểm ghi / mất</span><b>${s.pf} / ${s.pa}</b></div>
     <div><span>Set thắng / thua</span><b>${s.setsW} / ${s.setsL}</b></div>
-    <div><span>Top buổi 🥇/🥈/🥉</span><b>${dayTops.join(" / ")}</b></div>
+    <div><span>Số lần Top buổi</span><b class="medals">${dayTops.map((n, i) => `<span class="dtop">${medal(i + 1, 16)} ${n}</span>`).join("")}</b></div>
     <div><span>Phong độ gần đây</span><b class="form">${fullForm.slice(-10).map((x) => `<i class="dot ${x === "W" ? "w" : "l"}"></i>`).join("") || "–"}</b></div>
   </div>
-  ${relTable(rel.partners, "🤝 Đánh cặp với", "Chưa đánh đôi.")}
-  ${relTable(rel.rivals, "⚔️ Đối đầu", "Chưa có đối thủ.")}
-  <h3 class="h3">📋 Lịch sử (${hist.length} trận)</h3>
+  ${relTable(rel.partners, `${icon("link")} Đánh cặp với`, "Chưa đánh đôi.")}
+  ${relTable(rel.rivals, `${icon("swords")} Đối đầu`, "Chưa có đối thủ.")}
+  <h3 class="h3">${icon("history")} Lịch sử (${hist.length} trận)</h3>
   <div class="stack-s">${hist.slice(0, histLimit).map((m) => `<div class="small muted">${m.date.split("-").reverse().join("/")}</div>${matchCard(m, map, pid)}`).join("")}</div>
   ${hist.length > histLimit ? `<button class="btn ghost block" id="more">Xem thêm</button>` : ""}`;
 }
@@ -125,10 +126,10 @@ function adminMenu(pid) {
   wrap.className = "modal-wrap";
   wrap.innerHTML = `<div class="modal sheet">
     <h3>${esc(p.name)}</h3>
-    <button class="btn block" data-a="rename">✏️ Đổi tên</button>
-    <button class="btn block" data-a="toggle">${p.active === false ? "👁️ Hiện lại" : "🙈 Ẩn khỏi danh sách chọn"}</button>
-    <button class="btn block" data-a="merge">🔗 Gộp vào VĐV khác (trùng tên)</button>
-    <button class="btn danger block" data-a="delete">🗑️ Xóa VĐV</button>
+    <button class="btn block" data-a="rename">${icon("pencil")} Đổi tên</button>
+    <button class="btn block" data-a="toggle">${p.active === false ? icon("eye") + " Hiện lại" : icon("hide") + " Ẩn khỏi danh sách chọn"}</button>
+    <button class="btn block" data-a="merge">${icon("link")} Gộp vào VĐV khác (trùng tên)</button>
+    <button class="btn danger block" data-a="delete">${icon("trash")} Xóa VĐV</button>
     <button class="btn ghost block" data-a="close">Đóng</button>
   </div>`;
   document.body.appendChild(wrap);

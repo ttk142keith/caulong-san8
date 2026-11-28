@@ -1,4 +1,5 @@
 import { store, playersById, pname, sortedPlayers } from "../store.js";
+import { icon, medal } from "../icons.js";
 import { matchOrder, groupByDate } from "../stats.js";
 import { esc, fmtDate } from "../util.js";
 import { render as rerender } from "../app.js";
@@ -33,8 +34,8 @@ export function render() {
     const people = new Set(list.flatMap((m) => [...(m.a || []), ...(m.b || [])].filter(Boolean)));
     return `<h3 class="h3 sticky">${fmtDate(d, true)} <span class="muted small">· ${list.length} trận · ${people.size} VĐV</span></h3>
       <div class="stack-s">${list.slice().reverse().map((m) => matchCard(m, map, player || null)).join("")}</div>`;
-  }).join("") : `<div class="empty card"><p>Không có trận nào.</p><a class="btn primary" href="#/add">＋ Nhập trận</a></div>`}
-  <p class="hint">✏️ Admin sửa/xóa được mọi trận; người nhập tự sửa được trận của mình trong 30 phút.</p>`;
+  }).join("") : `<div class="empty card"><p>Không có trận nào.</p><a class="btn primary" href="#/add">${icon("plus")} Nhập trận</a></div>`}
+  <p class="hint">${icon("pencil")} Admin sửa/xóa được mọi trận; người nhập tự sửa được trận của mình trong 30 phút.</p>`;
 }
 
 export function bind(el) {

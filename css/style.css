@@ -292,3 +292,108 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
 @media (min-width: 700px) {
   .tabs { left: 50%; transform: translateX(-50%); max-width: 680px; border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; }
 }
+
+/* =====================================================================
+   THIẾT KẾ MỚI — icon phẳng, giao diện gọn hơn
+   ===================================================================== */
+.i { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
+
+/* Thanh trên: nền sáng, logo khối màu thương hiệu */
+.top { background: var(--surface); color: var(--text); border-bottom: 1px solid var(--line); }
+.brand { font-size: 16px; letter-spacing: -.01em; }
+.logo { width: 32px; height: 32px; border-radius: 9px; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-size: 0; }
+.logo .i { width: 20px; height: 20px; }
+
+/* Thanh tab dưới */
+.tab .ic { filter: none; opacity: 1; height: 24px; display: grid; place-items: center; }
+.tab .ic .i { width: 23px; height: 23px; stroke-width: 1.8; }
+.tab.on .ic .i { stroke-width: 2.3; }
+.tab.on::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--brand); }
+.tab.add .plus .i { width: 26px; height: 26px; stroke-width: 2.5; }
+
+/* Tiêu đề mục có icon */
+.h3 { display: flex; align-items: center; gap: 7px; }
+.h3 > .i { color: var(--brand); width: 18px; height: 18px; }
+.h3.sticky { display: block; }
+
+/* Huy hiệu hạng 1/2/3 */
+.medal-dot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 800; line-height: 1; vertical-align: middle; }
+.medal-dot.m1 { background: var(--gold); color: #3b2c00; }
+.medal-dot.m2 { background: var(--silver); color: #1d242b; }
+.medal-dot.m3 { background: var(--bronze); color: #fff; }
+.pod .medal .medal-dot { width: 30px; height: 30px; font-size: 15px; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+.pod.p1 .medal .medal-dot { width: 38px; height: 38px; font-size: 18px; }
+.trow.thead .medal-dot { width: 18px; height: 18px; font-size: 10px; }
+.drow .right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.medals { display: inline-flex; gap: 10px; align-items: center; }
+.medals .medal-dot { margin-right: 3px; }
+
+/* Nhãn danh hiệu */
+.tag.gold { background: color-mix(in srgb, var(--gold) 22%, transparent); color: #8a6a00; }
+.tag.silver { background: color-mix(in srgb, var(--silver) 25%, transparent); color: #4b5763; }
+.tag.bronze { background: color-mix(in srgb, var(--bronze) 20%, transparent); color: #8f4f1c; }
+.tag.wood { background: color-mix(in srgb, #8b6b4a 18%, transparent); color: #6e5134; }
+:root[data-theme="dark"] .tag.gold { color: #f1c94b; } :root[data-theme="dark"] .tag.silver { color: #c5ced6; }
+:root[data-theme="dark"] .tag.bronze { color: #e09a63; } :root[data-theme="dark"] .tag.wood { color: #c9a37c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tag.gold { color: #f1c94b; } :root:not([data-theme="light"]) .tag.silver { color: #c5ced6; }
+  :root:not([data-theme="light"]) .tag.bronze { color: #e09a63; } :root:not([data-theme="light"]) .tag.wood { color: #c9a37c; }
+}
+.tag .i { width: 12px; height: 12px; vertical-align: -2px; }
+
+/* Nút & icon trong nút */
+.btn .i { width: 18px; height: 18px; }
+.icon-btn .i { width: 18px; height: 18px; color: var(--muted); }
+.mhead .icon-btn .i { width: 16px; height: 16px; }
+.stepper button { display: grid; place-items: center; color: var(--text); }
+.stepper .i { width: 18px; height: 18px; }
+.vs { display: grid; place-items: center; color: var(--muted); }
+.vs .i { width: 16px; height: 16px; }
+.slot .x .i { width: 14px; height: 14px; }
+.chip .i { width: 15px; height: 15px; vertical-align: -3px; }
+.back { display: inline-flex; align-items: center; gap: 2px; }
+.note { display: flex; gap: 6px; align-items: flex-start; }
+.note .i { margin-top: 1px; width: 15px; height: 15px; }
+.result .i { color: var(--gold); width: 17px; height: 17px; }
+.saved .i { color: var(--pos); }
+.hint .i { width: 14px; height: 14px; }
+.hero .small .i { width: 14px; height: 14px; }
+i.today { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); margin-right: 5px; vertical-align: 2px; }
+
+/* Ô tìm kiếm có icon */
+.search { position: relative; }
+.search > .i { position: absolute; left: 12px; top: 13px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.search .input { padding-left: 40px; }
+
+/* Ô mật khẩu có con mắt */
+.pw { position: relative; display: block; }
+.pw input { padding-right: 46px; }
+.eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 38px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.eye:hover { color: var(--text); background: var(--surface-2); }
+.eye .i { width: 20px; height: 20px; }
+
+/* Màn hình đăng nhập */
+.logo-big { width: 72px; height: 72px; margin: 0 auto 6px; border-radius: 20px; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-size: 0; box-shadow: 0 6px 18px color-mix(in srgb, var(--brand) 35%, transparent); }
+.logo-big .i { width: 42px; height: 42px; stroke-width: 1.8; }
+.logo-big.st-pending { background: var(--warn-bg); color: var(--warn); box-shadow: none; }
+.logo-big.st-rejected, .logo-big.st-disabled { background: color-mix(in srgb, var(--neg) 14%, transparent); color: var(--neg); box-shadow: none; }
+
+/* Phân trang bảng xếp hạng */
+.pager { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 4px 0 2px; flex-wrap: wrap; }
+.pg { min-width: 40px; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; display: grid; place-items: center; }
+.pg.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.pg:disabled { opacity: .35; cursor: default; }
+.pg .i { width: 18px; height: 18px; }
+.pager-info { text-align: center; font-size: 12.5px; color: var(--muted); margin: 4px 0 8px; }
+.chips.scroll { scroll-margin-top: 64px; }
+
+/* Huy chương có dây đeo (thay huy hiệu số) */
+.medal-svg { display: inline-block; vertical-align: middle; flex: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.18)); }
+.pod .medal { height: 50px; display: flex; align-items: flex-end; justify-content: center; }
+.pod .medal .medal-svg { display: block; }
+.rk.m { background: none; width: 30px; height: 34px; }
+.trow.thead span { display: flex; justify-content: center; }
+.trow.thead span:first-child { justify-content: flex-start; }
+.dtop { display: inline-flex; align-items: center; gap: 5px; }
+.drow .right { gap: 2px; }
+.medals { gap: 12px; }

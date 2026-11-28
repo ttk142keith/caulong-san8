@@ -1,6 +1,7 @@
 import { DEMO_MODE } from "../config.js";
+import { icon, medal } from "../icons.js";
 import { store, isAdmin } from "../store.js";
-import { esc, toast, promptBox } from "../util.js";
+import { esc, toast, promptBox, pwField } from "../util.js";
 import { renderAdmin, bindAdmin } from "./admin.js";
 
 export function render() {
@@ -14,16 +15,16 @@ export function render() {
       <div class="pname">${esc(p.displayName || "")}</div>
       <div class="small muted">@${esc(p.username || "")} · ${p.role === "admin" ? "Quản trị viên" : "Thành viên"}</div>
     </div>
-    <button class="icon-btn" id="editName" aria-label="Đổi tên hiển thị">✏️</button>
+    <button class="icon-btn" id="editName" aria-label="Đổi tên hiển thị">${icon("pencil")}</button>
   </div>
   <form class="card stack-s" id="pwForm">
-    <b>Đổi mật khẩu</b>
-    <label class="field"><span>Mật khẩu hiện tại</span><input type="password" name="old" required autocomplete="current-password"></label>
-    <label class="field"><span>Mật khẩu mới</span><input type="password" name="new1" required minlength="6" autocomplete="new-password"></label>
-    <label class="field"><span>Nhập lại mật khẩu mới</span><input type="password" name="new2" required minlength="6" autocomplete="new-password"></label>
+    <b class="row gap center-y">${icon("key")} Đổi mật khẩu</b>
+    ${pwField("old", "Mật khẩu hiện tại", "current-password")}
+    ${pwField("new1", "Mật khẩu mới", "new-password")}
+    ${pwField("new2", "Nhập lại mật khẩu mới", "new-password")}
     <button class="btn">Cập nhật mật khẩu</button>
   </form>
-  <button class="btn ghost block" id="logout">Đăng xuất</button>
+  <button class="btn ghost block" id="logout">${icon("logout")} Đăng xuất</button>
   ${DEMO_MODE ? `<button class="btn ghost block small" id="resetDemo">Khôi phục dữ liệu demo ban đầu</button>` : ""}
   <p class="hint center">Quên mật khẩu? Liên hệ admin để được cấp lại tài khoản.</p>`;
 }
