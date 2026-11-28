@@ -1,0 +1,79 @@
+rules_version = '2';
+// Luật bảo mật Firestore cho app Cầu lông Sân 8.
+// Dán toàn bộ nội dung file này vào: Firebase Console > Firestore Database > Rules > Publish.
+// Nếu đổi APP.bootstrapAdmin / APP.emailDomain trong js/config.js thì sửa hàm isBootstrap() cho khớp.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function myDoc() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function me() { return get(myDoc()).data; }
+    function approved() { return signedIn() && exists(myDoc()) && me().status == 'approved'; }
+    function isAdmin() { return approved() && me().role == 'admin'; }
+    function isBootstrap() { return request.auth.token.email == 'admin@san8taodan.app'; }
+    function myUsername() { return request.auth.token.email.split('@')[0]; }
+
+    // ----- Tài khoản -----
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Tự đăng ký: chỉ được tạo hồ sơ của chính mình ở trạng thái chờ duyệt
+      // (riêng tài khoản 'admin' đầu tiên được tự động là admin).
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.username == myUsername()
+        && (
+          (request.resource.data.role == 'user' && request.resource.data.status == 'pending')
+          || (isBootstrap() && request.resource.data.role == 'admin' && request.resource.data.status == 'approved')
+        );
+      // Admin tạo sẵn tài khoản cho người khác
+      allow create: if isAdmin();
+
+      // Admin duyệt / từ chối / khóa / đổi quyền. Người dùng chỉ được đổi tên hiển thị của mình.
+      allow update: if isAdmin()
+        || (request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt']));
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // ----- Vận động viên -----
+    match /players/{id} {
+      allow read: if approved();
+      allow create: if approved()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
+      allow update, delete: if isAdmin();
+    }
+
+    // ----- Trận đấu -----
+    function validMatch(d) {
+      return d.date is string && d.date.size() == 10
+        && d.round is number
+        && d.a is list && d.b is list
+        && d.a.size() >= 1 && d.a.size() <= 2 && d.a.size() == d.b.size()
+        && d.sets is list && d.sets.size() >= 1 && d.sets.size() <= 3
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200));
+    }
+    function ownRecent() {
+      return resource.data.createdBy == request.auth.uid
+        && request.time < resource.data.createdAt + duration.value(30, 'm');
+    }
+
+    match /matches/{id} {
+      allow read: if approved();
+      allow create: if approved() && validMatch(request.resource.data)
+        && (isAdmin() || request.resource.data.createdBy == request.auth.uid);
+      // Admin sửa/xóa mọi trận; người nhập tự sửa/xóa trận của mình trong 30 phút
+      allow update: if approved() && validMatch(request.resource.data)
+        && (isAdmin() || (ownRecent()
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.createdAt == resource.data.createdAt));
+      allow delete: if isAdmin() || (approved() && ownRecent());
+    }
+
+    // ----- Cài đặt -----
+    match /settings/{id} {
+      allow read: if approved();
+      allow write: if isAdmin();
+    }
+  }
+}

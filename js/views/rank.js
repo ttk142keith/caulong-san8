@@ -1,0 +1,137 @@
+import { store, playersById, pname } from "../store.js";
+import { playerTable, dayRankings, goldBoard } from "../stats.js";
+import { esc, pct, signed, fmtDate, fmtMonth, viCompare } from "../util.js";
+import { render as rerender } from "../app.js";
+
+let scope = "all";          // all | m:YYYY-MM | d:YYYY-MM-DD
+let sortKey = "rank";
+let sortDir = 1;            // 1 = mặc định (tốt nhất trước)
+
+const SORTS = [
+  ["rank", "Hạng"], ["rate", "% Thắng"], ["won", "Thắng"], ["diff", "Hiệu số"], ["played", "Số trận"], ["pf", "Điểm ghi"], ["name", "Tên"]
+];
+
+export function setScope(s) { scope = s; sortKey = "rank"; sortDir = 1; }
+
+function scoped() {
+  if (scope.startsWith("m:")) return store.matches.filter((m) => m.date?.startsWith(scope.slice(2)));
+  if (scope.startsWith("d:")) return store.matches.filter((m) => m.date === scope.slice(2));
+  return store.matches;
+}
+
+function scopeOptions() {
+  const dates = [...new Set(store.matches.map((m) => m.date))].sort().reverse();
+  const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
+  if (scope !== "all" && !dates.includes(scope.slice(2)) && !months.includes(scope.slice(2))) scope = "all";
+  return `<option value="all">Tất cả thời gian</option>
+    <optgroup label="Theo tháng">${months.map((m) => `<option value="m:${m}" ${scope === "m:" + m ? "selected" : ""}>${fmtMonth(m)}</option>`).join("")}</optgroup>
+    <optgroup label="Theo buổi">${dates.map((d) => `<option value="d:${d}" ${scope === "d:" + d ? "selected" : ""}>${fmtDate(d, true)}</option>`).join("")}</optgroup>`;
+}
+
+function sortRows(rows, map) {
+  if (sortKey === "rank") return sortDir === 1 ? rows : [...rows].reverse();
+  const val = (r) => (sortKey === "name" ? pname(r.pid, map) : r[sortKey]);
+  return [...rows].sort((a, b) => {
+    const c = sortKey === "name" ? viCompare(val(a), val(b)) : val(b) - val(a);
+    return (c * sortDir) || a.rank - b.rank;
+  });
+}
+
+const formDots = (f) => f.map((x) => `<i class="dot ${x === "W" ? "w" : "l"}"></i>`).join("");
+
+export function render() {
+  if (!store.loaded.matches) return `<div class="center-screen"><div class="spinner"></div></div>`;
+  const map = playersById();
+  const isDay = scope.startsWith("d:");
+  const min = isDay ? 0 : Number(store.settings.minMatches) || 0;
+  const ms = scoped();
+  const rows = playerTable(ms, min);
+  const days = new Set(ms.map((m) => m.date)).size;
+
+  if (!store.matches.length) {
+    return `<h2 class="h">Bảng xếp hạng</h2>
+      <div class="empty card"><p>Chưa có trận đấu nào.</p><a class="btn primary" href="#/add">＋ Nhập trận đầu tiên</a></div>`;
+  }
+
+  const qualified = rows.filter((r) => r.qualified);
+  const podium = qualified.slice(0, 3);
+  const list = sortRows(rows, map);
+
+  const head = `
+    <div class="row between center-y"><h2 class="h">Bảng xếp hạng</h2></div>
+    <select class="select" id="scopeSel" aria-label="Phạm vi">${scopeOptions()}</select>
+    <div class="stats-strip">
+      <div><b>${ms.length}</b><span>trận</span></div>
+      <div><b>${rows.length}</b><span>VĐV</span></div>
+      <div><b>${days}</b><span>buổi</span></div>
+    </div>`;
+
+  const podiumHtml = podium.length ? `
+    <div class="podium">
+      ${[1, 0, 2].filter((i) => podium[i]).map((i) => {
+        const r = podium[i];
+        return `<a href="#/player/${r.pid}" class="pod p${i + 1}">
+          <div class="medal">${["🥇", "🥈", "🥉"][i]}</div>
+          <div class="pname">${esc(pname(r.pid, map))}</div>
+          <div class="big">${pct(r.rate)}</div>
+          <div class="small muted">${r.won}T-${r.lost}B · ${signed(r.diff)}</div>
+        </a>`;
+      }).join("")}
+    </div>` : "";
+
+  const chips = `<div class="chips scroll" role="toolbar" aria-label="Sắp xếp">
+    ${SORTS.map(([k, l]) => `<button class="chip ${sortKey === k ? "on" : ""}" data-sort="${k}">${l}${sortKey === k ? (sortDir === 1 ? " ↓" : " ↑") : ""}</button>`).join("")}
+  </div>`;
+
+  const rowHtml = (r) => `
+    <a class="prow ${r.qualified ? "" : "dim"}" href="#/player/${r.pid}">
+      <div class="rk ${r.qualified && r.rank <= 3 ? "top" + r.rank : ""}">${r.qualified ? r.rank : "–"}</div>
+      <div class="pmain">
+        <div class="pname">${esc(pname(r.pid, map))} ${r.title ? `<span class="tag">${r.title}</span>` : ""}</div>
+        <div class="small muted">${r.played} trận · ${r.won}T-${r.lost}B · Ghi ${r.pf} / Mất ${r.pa}</div>
+        <div class="form">${formDots(r.form)}</div>
+      </div>
+      <div class="pnum">
+        <div class="big">${pct(r.rate)}</div>
+        <div class="small ${r.diff > 0 ? "pos" : r.diff < 0 ? "neg" : "muted"}">${signed(r.diff)}</div>
+      </div>
+    </a>`;
+
+  const unq = rows.length - qualified.length;
+  const listHtml = `<div class="card flush">${list.map(rowHtml).join("")}</div>
+    ${unq && min ? `<p class="hint">Mờ: chưa đủ ${min} trận nên chưa xếp hạng (${unq} VĐV). Admin có thể đổi số trận tối thiểu.</p>` : ""}
+    <p class="hint">Xếp hạng: ${min ? `đủ ${min} trận → ` : ""}Tỉ lệ thắng → Hiệu số. Chấm màu: phong độ 5 trận gần nhất.</p>`;
+
+  let extra = "";
+  if (!isDay) {
+    const gb = goldBoard(ms).filter((g) => g.top1 || g.top2 || g.top3);
+    const dr = dayRankings(ms);
+    extra = `
+      ${gb.length ? `<h3 class="h3">🏅 Bảng vàng — số lần Top buổi</h3>
+      <div class="card flush">
+        <div class="trow thead"><span>VĐV</span><span>🥇</span><span>🥈</span><span>🥉</span><span>Buổi</span></div>
+        ${gb.map((g) => `<a class="trow" href="#/player/${g.pid}"><span class="pname">${esc(pname(g.pid, map))}</span><span>${g.top1}</span><span>${g.top2}</span><span>${g.top3}</span><span class="muted">${g.days}</span></a>`).join("")}
+      </div>` : ""}
+      <h3 class="h3">📅 Từng buổi</h3>
+      <div class="card flush">
+        ${dr.map((d) => `<button class="drow" data-day="${d.date}">
+          <div><b>${fmtDate(d.date, true)}</b><div class="small muted">${d.matches} trận · ${d.players} VĐV</div></div>
+          <div class="small right">${d.top.map((pid, i) => `${["🥇", "🥈", "🥉"][i]} ${esc(pname(pid, map))}`).join("<br>")}</div>
+        </button>`).join("")}
+      </div>`;
+  }
+
+  return head + podiumHtml + chips + listHtml + extra;
+}
+
+export function bind(el) {
+  el.querySelector("#scopeSel")?.addEventListener("change", (e) => { setScope(e.target.value); rerender({ fresh: true }); });
+  el.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.sort;
+    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+    rerender({ fresh: true });
+  }));
+  el.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => {
+    setScope("d:" + b.dataset.day); rerender({ fresh: true });
+  }));
+}

@@ -1,0 +1,202 @@
+import { store, playersById, pname } from "../store.js";
+import { matchResult, matchOrder } from "../stats.js";
+import { esc, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
+import { render as rerender } from "../app.js";
+import { SEED_MATCHES } from "../seed-data.js";
+
+const USER_RE = /^[a-z0-9._-]{3,20}$/;
+const STATUS = { approved: ["Hoạt động", "ok"], pending: ["Chờ duyệt", "warn"], rejected: ["Từ chối", "bad"], disabled: ["Đã khóa", "bad"] };
+let showCreate = false;
+let busy = false;
+
+export function renderAdmin() {
+  const pending = store.users.filter((u) => u.status === "pending").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const others = store.users.filter((u) => u.status !== "pending")
+    .sort((a, b) => (a.role === "admin" ? -1 : 0) - (b.role === "admin" ? -1 : 0) || (a.displayName || "").localeCompare(b.displayName || "", "vi"));
+  return `
+  <h2 class="h">Quản trị</h2>
+
+  <h3 class="h3">⏳ Chờ duyệt ${pending.length ? `<span class="badge inline">${pending.length}</span>` : ""}</h3>
+  <div class="card flush">
+    ${pending.length ? pending.map((u) => `
+      <div class="urow">
+        <div class="grow"><div class="pname">${esc(u.displayName)}</div><div class="small muted">@${esc(u.username)} · ${fmtTime(u.createdAt)}</div></div>
+        <button class="btn sm primary" data-approve="${u.id}">Duyệt</button>
+        <button class="btn sm ghost" data-reject="${u.id}">Từ chối</button>
+      </div>`).join("") : `<p class="pad muted">Không có yêu cầu nào.</p>`}
+  </div>
+
+  <div class="row between center-y"><h3 class="h3">👤 Tài khoản (${others.length})</h3>
+    <button class="btn sm ${showCreate ? "ghost" : "primary"}" id="toggleCreate">${showCreate ? "Đóng" : "＋ Tạo tài khoản"}</button></div>
+  ${showCreate ? `
+  <form class="card stack-s" id="createForm" autocomplete="off">
+    <label class="field"><span>Tên hiển thị</span><input name="cDisplay" required maxlength="40"></label>
+    <label class="field"><span>Tên đăng nhập (viết liền, không dấu)</span><input name="cUser" required autocapitalize="none" spellcheck="false"></label>
+    <label class="field"><span>Mật khẩu ban đầu (≥ 6 ký tự)</span><input name="cPass" required minlength="6" autocomplete="new-password"></label>
+    <label class="field"><span>Quyền</span><select name="cRole" class="select"><option value="user">Thành viên (xem + nhập trận)</option><option value="admin">Quản trị viên</option></select></label>
+    <button class="btn primary" ${busy ? "disabled" : ""}>${busy ? "Đang tạo…" : "Tạo tài khoản"}</button>
+    <p class="hint">Gửi tên đăng nhập + mật khẩu cho người dùng; họ có thể tự đổi mật khẩu sau khi đăng nhập.</p>
+  </form>` : ""}
+  <div class="card flush">
+    ${others.map((u) => {
+      const [label, cls] = STATUS[u.status] || [u.status, ""];
+      const me = u.id === store.user.uid;
+      return `<div class="urow">
+        <div class="grow"><div class="pname">${esc(u.displayName)} ${u.role === "admin" ? `<span class="tag">🛡️ Admin</span>` : ""} ${me ? `<span class="tag muted">bạn</span>` : ""}</div>
+          <div class="small muted">@${esc(u.username)} · <span class="st ${cls}">${label}</span></div></div>
+        ${me ? "" : `<button class="icon-btn" data-umenu="${u.id}" aria-label="Thao tác">⋯</button>`}
+      </div>`;
+    }).join("")}
+  </div>
+
+  <h3 class="h3">⚙️ Cài đặt</h3>
+  <form class="card stack-s" id="settingsForm">
+    <label class="field"><span>Số trận tối thiểu để được xếp hạng tổng / tháng</span>
+      <input name="minMatches" type="number" inputmode="numeric" min="0" max="100" value="${Number(store.settings.minMatches) || 0}"></label>
+    <button class="btn">Lưu cài đặt</button>
+  </form>
+
+  <h3 class="h3">💾 Dữ liệu</h3>
+  <div class="card stack-s">
+    <button class="btn block" id="importExcel">📥 Nhập ${SEED_MATCHES.length} trận từ file Excel cũ</button>
+    <div class="row gap">
+      <button class="btn grow" id="expCsv">⬇️ Xuất CSV</button>
+      <button class="btn grow" id="expJson">⬇️ Sao lưu JSON</button>
+    </div>
+    <label class="btn block file-btn">♻️ Khôi phục từ file JSON<input type="file" accept="application/json,.json" id="impJson" hidden></label>
+    <p class="hint">Nhập Excel bỏ qua các trận đã có (cùng ngày, vòng, người chơi, tỷ số) nên bấm lại cũng không bị trùng.</p>
+  </div>
+  <hr class="sep">`;
+}
+
+export function bindAdmin(el) {
+  const b = store.backend;
+  const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); } catch (e) { toast(b.errorText(e), "err"); } };
+
+  el.querySelectorAll("[data-approve]").forEach((x) => x.addEventListener("click", () =>
+    run(() => b.update("users", x.dataset.approve, { status: "approved", reviewedBy: store.user.uid }), "Đã duyệt")));
+  el.querySelectorAll("[data-reject]").forEach((x) => x.addEventListener("click", async () => {
+    if (await confirmBox("Từ chối yêu cầu đăng ký này?", "Từ chối", true))
+      run(() => b.update("users", x.dataset.reject, { status: "rejected", reviewedBy: store.user.uid }), "Đã từ chối");
+  }));
+  el.querySelector("#toggleCreate").addEventListener("click", () => { showCreate = !showCreate; rerender({ fresh: true }); });
+
+  const cf = el.querySelector("#createForm");
+  cf?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = cf.cUser.value.trim().toLowerCase();
+    if (!USER_RE.test(username)) return toast("Tên đăng nhập 3–20 ký tự: chữ thường không dấu, số, . _ -", "err");
+    busy = true; const vals = { d: cf.cDisplay.value, u: cf.cUser.value, p: cf.cPass.value, r: cf.cRole.value };
+    try {
+      await b.adminCreateUser({ username, password: vals.p, displayName: vals.d.trim(), role: vals.r });
+      toast(`Đã tạo tài khoản @${username}`);
+      showCreate = false;
+    } catch (err) { toast(b.errorText(err), "err"); }
+    busy = false; rerender({ fresh: !showCreate });
+  });
+
+  el.querySelectorAll("[data-umenu]").forEach((x) => x.addEventListener("click", () => userMenu(x.dataset.umenu)));
+
+  const sf = el.querySelector("#settingsForm");
+  sf.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = Math.max(0, Math.min(100, parseInt(sf.minMatches.value, 10) || 0));
+    run(() => b.set("settings", "app", { minMatches: v }), "Đã lưu cài đặt");
+  });
+
+  el.querySelector("#importExcel").addEventListener("click", importExcel);
+  el.querySelector("#expCsv").addEventListener("click", exportCsv);
+  el.querySelector("#expJson").addEventListener("click", () => {
+    const data = { exportedAt: new Date().toISOString(), players: store.players, matches: store.matches, settings: store.settings };
+    download(`caulong-san8-${todayISO()}.json`, JSON.stringify(data, null, 1), "application/json");
+  });
+  el.querySelector("#impJson").addEventListener("change", (e) => restoreJson(e.target.files?.[0]));
+}
+
+function userMenu(uid) {
+  const u = store.users.find((x) => x.id === uid);
+  if (!u) return;
+  const b = store.backend;
+  const wrap = document.createElement("div");
+  wrap.className = "modal-wrap";
+  wrap.innerHTML = `<div class="modal sheet">
+    <h3>${esc(u.displayName)} <span class="muted small">@${esc(u.username)}</span></h3>
+    ${u.status === "approved" ? `<button class="btn block" data-a="role">${u.role === "admin" ? "⬇️ Hạ xuống Thành viên" : "🛡️ Cấp quyền Admin"}</button>` : ""}
+    ${u.status === "approved" ? `<button class="btn block" data-a="disable">🔒 Khóa tài khoản</button>` : `<button class="btn block" data-a="enable">✅ ${u.status === "disabled" ? "Mở khóa" : "Duyệt"}</button>`}
+    <button class="btn danger block" data-a="delete">🗑️ Xóa hồ sơ</button>
+    <button class="btn ghost block" data-a="close">Đóng</button>
+  </div>`;
+  document.body.appendChild(wrap);
+  wrap.addEventListener("click", async (e) => {
+    const a = e.target.closest("[data-a]")?.dataset.a;
+    if (!a && e.target !== wrap) return;
+    wrap.remove();
+    try {
+      if (a === "role") { await b.update("users", uid, { role: u.role === "admin" ? "user" : "admin" }); toast("Đã đổi quyền"); }
+      else if (a === "disable") { await b.update("users", uid, { status: "disabled" }); toast("Đã khóa"); }
+      else if (a === "enable") { await b.update("users", uid, { status: "approved" }); toast("Đã kích hoạt"); }
+      else if (a === "delete") {
+        if (!(await confirmBox(`Xóa hồ sơ @${u.username}? Người này sẽ phải đăng ký lại và chờ duyệt. (Để chặn hẳn, dùng Khóa.)`, "Xóa", true))) return;
+        await b.remove("users", uid); toast("Đã xóa hồ sơ");
+      }
+    } catch (err) { toast(b.errorText(err), "err"); }
+  });
+}
+
+const matchKey = (m) => [m.date, m.round, [...m.a].sort().join("+"), [...m.b].sort().join("+"), (m.sets || []).map((s) => `${s.a}-${s.b}`).join(",")].join("|");
+
+async function importExcel() {
+  const b = store.backend;
+  const byFold = new Map(store.players.map((p) => [fold(p.name), p.id]));
+  const ops = [];
+  for (const m of SEED_MATCHES)
+    for (const n of [...m.teamA, ...m.teamB]) {
+      if (!n || byFold.has(fold(n))) continue;
+      const id = b.newId("players");
+      byFold.set(fold(n), id);
+      ops.push({ type: "set", col: "players", id, data: { name: n, active: true, createdBy: store.user.uid } });
+    }
+  const existing = new Set(store.matches.map(matchKey));
+  let added = 0;
+  for (const m of SEED_MATCHES) {
+    const data = {
+      date: m.date, round: m.round, bestOf: 1,
+      a: m.teamA.filter(Boolean).map((n) => byFold.get(fold(n))), b: m.teamB.filter(Boolean).map((n) => byFold.get(fold(n))),
+      sets: m.sets, note: m.note || "", createdBy: store.user.uid, createdByName: "Nhập từ Excel"
+    };
+    if (existing.has(matchKey(data))) continue;
+    existing.add(matchKey(data));
+    ops.push({ type: "set", col: "matches", id: b.newId("matches"), data });
+    added++;
+  }
+  if (!added) return toast("Dữ liệu Excel đã có đủ, không cần nhập thêm");
+  if (!(await confirmBox(`Nhập ${added} trận từ Excel?`, "Nhập"))) return;
+  try { await b.batch(ops); toast(`Đã nhập ${added} trận`); } catch (e) { toast(b.errorText(e), "err"); }
+}
+
+function exportCsv() {
+  const map = playersById();
+  const q = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const lines = [["Ngày", "Vòng", "Đội A - Người 1", "Đội A - Người 2", "Đội B - Người 1", "Đội B - Người 2", "Set 1", "Set 2", "Set 3", "Tổng điểm A", "Tổng điểm B", "Đội thắng", "Ghi chú", "Người nhập"].map(q).join(",")];
+  for (const m of [...store.matches].sort(matchOrder)) {
+    const r = matchResult(m);
+    const s = [0, 1, 2].map((i) => (m.sets?.[i] ? `${m.sets[i].a}-${m.sets[i].b}` : ""));
+    lines.push([m.date.split("-").reverse().join("/"), m.round, pname(m.a?.[0], map), m.a?.[1] ? pname(m.a[1], map) : "", pname(m.b?.[0], map), m.b?.[1] ? pname(m.b[1], map) : "",
+      ...s, r.ptsA, r.ptsB, r.winner ? "Đội " + r.winner : "", m.note || "", m.createdByName || ""].map(q).join(","));
+  }
+  download(`caulong-san8-${todayISO()}.csv`, "﻿" + lines.join("\r\n"), "text/csv");
+}
+
+async function restoreJson(file) {
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return toast("File không đúng định dạng JSON", "err"); }
+  if (!Array.isArray(data.players) || !Array.isArray(data.matches)) return toast("File sao lưu không hợp lệ", "err");
+  if (!(await confirmBox(`Khôi phục ${data.players.length} VĐV và ${data.matches.length} trận? Bản ghi trùng mã sẽ bị ghi đè.`, "Khôi phục", true))) return;
+  const strip = ({ id, createdAt, updatedAt, ...rest }) => rest;
+  const ops = [
+    ...data.players.map((p) => ({ type: "set", col: "players", id: p.id, data: strip(p) })),
+    ...data.matches.map((m) => ({ type: "set", col: "matches", id: m.id, data: { ...strip(m), createdBy: m.createdBy || store.user.uid } }))
+  ];
+  try { await store.backend.batch(ops); toast("Đã khôi phục dữ liệu"); } catch (e) { toast(store.backend.errorText(e), "err"); }
+}
