@@ -1,4 +1,4 @@
-import { store, playersById, pname, isAdmin } from "../store.js";
+import { store, playersById, pname, isAdmin, countedMatches } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { playerTable, relations, matchOrder, dayRankings } from "../stats.js";
 import { esc, pct, signed, fold, toast, confirmBox, promptBox, viCompare } from "../util.js";
@@ -18,7 +18,7 @@ export function render(r) {
 export function bind(el, r) { return r.name === "player" ? bindDetail(el, r.param) : bindList(el); }
 
 function list() {
-  const stats = new Map(playerTable(store.matches, 0).map((x) => [x.pid, x]));
+  const stats = new Map(playerTable(countedMatches(), 0).map((x) => [x.pid, x]));
   const all = store.players.filter((p) => showHidden || p.active !== false)
     .sort((a, b) => viCompare(a.name, b.name));
   const hiddenCount = store.players.filter((p) => p.active === false).length;
@@ -59,11 +59,12 @@ function detail(pid) {
   const p = store.players.find((x) => x.id === pid);
   if (!p) return `<div class="empty card"><p>Không tìm thấy VĐV.</p><a class="btn" href="#/players">← Danh sách</a></div>`;
   const map = playersById();
-  const mine = store.matches.filter((m) => m.a?.includes(pid) || m.b?.includes(pid)).sort(matchOrder);
+  const counted = countedMatches(); // chỉ trận đã duyệt
+  const mine = counted.filter((m) => m.a?.includes(pid) || m.b?.includes(pid)).sort(matchOrder);
   const s = playerTable(mine, 0).find((x) => x.pid === pid) || { played: 0, won: 0, lost: 0, pf: 0, pa: 0, diff: 0, rate: 0, setsW: 0, setsL: 0, days: 0, form: [] };
-  const overall = playerTable(store.matches, Number(store.settings.minMatches) || 0).find((x) => x.pid === pid);
+  const overall = playerTable(counted, Number(store.settings.minMatches) || 0).find((x) => x.pid === pid);
   const rel = relations(mine, pid);
-  const dayTops = dayRankings(store.matches).reduce((acc, d) => { const i = d.top.indexOf(pid); if (i >= 0) acc[i]++; return acc; }, [0, 0, 0]);
+  const dayTops = dayRankings(counted).reduce((acc, d) => { const i = d.top.indexOf(pid); if (i >= 0) acc[i]++; return acc; }, [0, 0, 0]);
   // chuỗi thắng/thua hiện tại
   let streak = 0, kind = "";
   const fullForm = [];

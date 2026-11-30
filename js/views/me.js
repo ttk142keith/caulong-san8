@@ -1,13 +1,25 @@
 import { DEMO_MODE } from "../config.js";
 import { icon, medal } from "../icons.js";
-import { store, isAdmin } from "../store.js";
-import { esc, toast, promptBox, pwField } from "../util.js";
+import { store, isAdmin, isMine, matchStatus, playersById } from "../store.js";
+import { esc, toast, promptBox, pwField, fmtDate } from "../util.js";
 import { renderAdmin, bindAdmin } from "./admin.js";
+import { matchCard } from "./common.js";
+
+// Trận thành viên đã gửi nhưng chưa được tính: đang chờ duyệt hoặc bị từ chối
+function mySubmissions() {
+  const list = store.matches.filter((m) => isMine(m) && matchStatus(m) !== "approved")
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  if (!list.length) return "";
+  const map = playersById();
+  return `<h2 class="h">Trận bạn đã gửi</h2>
+  <p class="hint">Chưa tính vào bảng xếp hạng cho tới khi admin duyệt. Chạm ${icon("pencil")} để sửa, gửi lại hoặc rút lại.</p>
+  <div class="stack-s">${list.map((m) => `<div class="small muted">${fmtDate(m.date, true)}</div>${matchCard(m, map)}`).join("")}</div>`;
+}
 
 export function render() {
   const p = store.profile || {};
   return `
-  ${isAdmin() ? renderAdmin() : ""}
+  ${isAdmin() ? renderAdmin() : mySubmissions()}
   <h2 class="h">Tài khoản</h2>
   <div class="card hero">
     <div class="avatar lg">${esc((p.displayName || "?").slice(0, 1).toUpperCase())}</div>

@@ -6,9 +6,10 @@ Web app ghi điểm, xếp hạng và thống kê cầu lông theo từng buổi
 - **Nhập trận**: chạm chọn VĐV (đánh đôi hoặc đơn), trận 1 set hoặc 3 set (thắng 2), tự tính đội thắng, ghi chú luật chấp. Số VĐV mỗi buổi tùy ý, thêm VĐV mới ngay trên sân.
 - **VĐV**: thống kê cá nhân, phong độ, chuỗi thắng/thua, đánh cặp với ai thắng nhiều, đối đầu, lịch sử.
 - **Phân quyền**:
-  - *Thành viên*: xem, sắp xếp, nhập trận; tự sửa/xóa trận mình nhập trong 30 phút.
-  - *Admin*: sửa/xóa mọi trận, quản lý VĐV (đổi tên, ẩn, gộp trùng tên), duyệt/từ chối đăng ký, tạo sẵn tài khoản, khóa tài khoản, cài số trận tối thiểu, nhập dữ liệu Excel, sao lưu/khôi phục.
+  - *Thành viên*: xem, sắp xếp, **gửi trận để admin duyệt**; tự sửa / gửi lại / rút lại trận của mình khi trận chưa được duyệt.
+  - *Admin*: **duyệt / sửa rồi duyệt / từ chối (kèm lý do)** trận thành viên gửi, sửa/xóa mọi trận, quản lý VĐV (đổi tên, ẩn, gộp trùng tên), duyệt/từ chối đăng ký, tạo sẵn tài khoản, khóa tài khoản, cài số trận tối thiểu, nhập dữ liệu Excel, sao lưu/khôi phục.
 - **Đăng ký → chờ admin duyệt** mới vào được.
+- **Duyệt trận**: trận thành viên nhập ở trạng thái *Chờ duyệt*, **chưa** tính vào xếp hạng / thống kê. Admin vào **Quản trị → Trận chờ duyệt** để Duyệt, Sửa (chỉnh tỷ số, người chơi rồi Duyệt) hoặc Từ chối (người gửi thấy lý do, sửa và gửi lại được). Trận đã duyệt thì chỉ admin sửa/xóa. Trận admin tự nhập được duyệt luôn. Luật `firestore.rules` chặn ở máy chủ nên thành viên không thể tự đặt trận thành "đã duyệt".
 
 Xếp hạng: VĐV đủ *số trận tối thiểu* (mặc định 5, admin đổi được) → **Tỉ lệ thắng** → **Hiệu số điểm**. Trận 3 set: thắng/thua tính theo số set, điểm ghi/mất cộng dồn mọi set. Xếp hạng theo buổi không áp dụng số trận tối thiểu.
 
@@ -70,6 +71,9 @@ rồi mở http://localhost:5178
 
 - **Quên mật khẩu?** Firebase không cho web đặt lại mật khẩu người khác. Admin làm: (1) trong app, Quản trị → tài khoản đó → **Xóa hồ sơ**; (2) Firebase Console → Authentication → Users → tìm `ten@san8taodan.app` → **Delete account**; (3) tạo lại tài khoản cùng tên đăng nhập với mật khẩu mới.
 - **Chặn một người?** Quản trị → tài khoản → **Khóa** (mở lại được).
+- **Nâng cấp lên bản có duyệt trận?** Làm đủ 2 việc, đúng thứ tự: (1) tải code mới trong thư mục `web` lên GitHub, chờ trang cập nhật; (2) ngay sau đó dán lại toàn bộ [`firestore.rules`](firestore.rules) vào Firebase Console → Firestore → Rules → **Publish**. (Publish luật trước thì ai còn mở bản app cũ sẽ bị báo "không có quyền" khi gửi trận.) Trận cũ không có trạng thái được coi là *đã duyệt*, không cần chuyển dữ liệu. Nếu chỉ tải code mà chưa Publish luật mới thì app vẫn hiện "chờ duyệt" nhưng máy chủ chưa chặn được người cố tình ghi thẳng.
+- **Thành viên gửi nhầm trận?** Khi trận còn *Chờ duyệt*, người gửi tự sửa hoặc **Rút lại**. Đã duyệt rồi thì báo admin sửa.
+- **Xuất CSV** có cột *Trạng thái* (Đã duyệt / Chờ duyệt / Từ chối); lọc "Đã duyệt" để khớp với bảng xếp hạng.
 - **Gõ trùng tên VĐV** (vd "Toan" và "Toàn")? Mở trang VĐV đó → nút `⋯` → **Gộp vào VĐV khác**: mọi trận được chuyển sang tên đúng.
 - **Mất mạng trên sân?** Trận vẫn lưu tạm trên máy và tự đồng bộ khi có mạng lại.
 - **Sao lưu?** Quản trị → Dữ liệu → *Sao lưu JSON* (khôi phục được) hoặc *Xuất CSV* (mở bằng Excel).

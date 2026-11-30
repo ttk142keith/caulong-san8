@@ -22,9 +22,7 @@ export const APP = {
   emailDomain: "san8taodan.app",
   // Người đăng ký với tên đăng nhập này sẽ tự động là ADMIN (dùng lần đầu).
   // Phải khớp với giá trị trong firestore.rules.
-  bootstrapAdmin: "admin",
-  // Số phút người nhập được tự sửa/xóa trận của mình (phải khớp firestore.rules)
-  selfEditMinutes: 30
+  bootstrapAdmin: "admin"
 };
 
 export const DEMO_MODE = !firebaseConfig.apiKey;

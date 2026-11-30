@@ -3,7 +3,7 @@
 import { APP } from "./config.js";
 import { SEED_MATCHES } from "./seed-data.js";
 
-const KEY = "san8-demo-v1";
+const KEY = "san8-demo-v2"; // v2: thêm trận mẫu chờ duyệt / bị từ chối
 const SESSION = "san8-demo-session";
 const listeners = new Set();
 const authListeners = new Set();
@@ -26,9 +26,23 @@ function seed() {
   SEED_MATCHES.forEach((m, i) => {
     s.matches["m_" + rid()] = {
       date: m.date, round: m.round, a: m.teamA.map((n) => byName[n]), b: m.teamB.map((n) => byName[n]),
-      sets: m.sets, bestOf: 1, note: m.note, createdBy: "u_admin", createdByName: "Excel", createdAt: now - 1e9 + i
+      sets: m.sets, bestOf: 1, note: m.note, status: "approved", createdBy: "u_admin", createdByName: "Excel", createdAt: now - 1e9 + i
     };
   });
+  // Trận mẫu do thành viên "demo" gửi: 2 trận chờ duyệt, 1 trận bị từ chối
+  const names = Object.keys(byName);
+  const lastDate = SEED_MATCHES.reduce((d, m) => (m.date > d ? m.date : d), "");
+  const lastRound = Math.max(...SEED_MATCHES.filter((m) => m.date === lastDate).map((m) => m.round));
+  const sent = (k, a, b, sets, extra) => {
+    s.matches["m_demo" + k] = {
+      date: lastDate, round: lastRound + 1, bestOf: sets.length > 1 ? 3 : 1,
+      a: a.map((i) => byName[names[i]]), b: b.map((i) => byName[names[i]]), sets, note: "",
+      createdBy: "u_demo", createdByName: "Người xem", createdAt: now - 6e5 + k * 6e4, ...extra
+    };
+  };
+  sent(1, [0, 1], [2, 3], [{ a: 21, b: 18 }], { status: "pending" });
+  sent(2, [4, 5], [6, 7], [{ a: 19, b: 21 }, { a: 21, b: 15 }, { a: 21, b: 17 }], { status: "pending" });
+  sent(3, [0], [1], [{ a: 21, b: 2 }], { status: "rejected", reviewNote: "Tỷ số không đúng, nhập lại giúp", reviewedBy: "u_admin", reviewedByName: "Quản trị" });
   return s;
 }
 

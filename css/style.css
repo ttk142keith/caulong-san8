@@ -397,3 +397,20 @@ i.today { display: inline-block; width: 7px; height: 7px; border-radius: 50%; ba
 .dtop { display: inline-flex; align-items: center; gap: 5px; }
 .drow .right { gap: 2px; }
 .medals { gap: 12px; }
+
+/* Duyệt trận: chờ duyệt / bị từ chối */
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+.tag.bad { background: color-mix(in srgb, var(--neg) 14%, transparent); color: var(--neg); }
+.match.st-pending { border-style: dashed; border-color: color-mix(in srgb, var(--warn) 60%, var(--line)); }
+.match.st-rejected { border-color: color-mix(in srgb, var(--neg) 45%, var(--line)); }
+.match.st-rejected .mbody { opacity: .6; }
+.note.bad { color: var(--neg); }
+.banner { display: flex; gap: 8px; align-items: flex-start; border-radius: var(--r); padding: 10px 12px; margin-bottom: 10px; font-size: 13.5px; line-height: 1.45; }
+.banner .i { width: 18px; height: 18px; margin-top: 1px; }
+.banner.warn { background: var(--warn-bg); color: var(--warn); }
+.banner.bad { background: color-mix(in srgb, var(--neg) 12%, transparent); color: var(--neg); }
+.banner .muted { color: inherit; opacity: .8; }
+.review { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; box-shadow: var(--shadow); }
+.review > .small { margin: 0 2px 6px; }
+.review .match { box-shadow: none; margin-bottom: 8px; }
+.hint a { color: var(--brand); text-decoration: underline; }

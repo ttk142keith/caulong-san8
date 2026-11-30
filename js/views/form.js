@@ -1,9 +1,9 @@
-import { store, playersById, pname, canEditMatch, isAdmin } from "../store.js";
+import { store, playersById, pname, canEditMatch, isAdmin, matchStatus, liveMatches, reviewFields } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, validateMatch } from "../stats.js";
-import { esc, fmtDate, todayISO, toast, confirmBox, promptBox, fold } from "../util.js";
+import { esc, fmtDate, fmtTime, todayISO, toast, confirmBox, promptBox, fold } from "../util.js";
 import { render as rerender, go } from "../app.js";
-import { matchCard } from "./common.js";
+import { matchCard, senderLabel, rejectMatch } from "./common.js";
 
 const SLOTS = ["a0", "a1", "b0", "b1"];
 let draft = null;
@@ -20,16 +20,18 @@ function blank(keep = {}) {
 }
 
 // Số trận mỗi vòng: lấy theo buổi gần nhất TRƯỚC buổi đang nhập (mặc định 2)
+// (gồm cả trận đang chờ duyệt, bỏ trận bị từ chối)
 function perRound(curDate) {
-  const dates = [...new Set(store.matches.map((m) => m.date))].filter((d) => d < curDate).sort();
+  const live = liveMatches();
+  const dates = [...new Set(live.map((m) => m.date))].filter((d) => d < curDate).sort();
   const last = dates[dates.length - 1];
   if (!last) return 2;
   const counts = {};
-  store.matches.filter((m) => m.date === last).forEach((m) => (counts[m.round || 1] = (counts[m.round || 1] || 0) + 1));
+  live.filter((m) => m.date === last).forEach((m) => (counts[m.round || 1] = (counts[m.round || 1] || 0) + 1));
   return Math.max(1, ...Object.values(counts));
 }
 function suggestRound(date, exceptId = null) {
-  const ms = store.matches.filter((m) => m.date === date && m.id !== exceptId);
+  const ms = liveMatches().filter((m) => m.date === date && m.id !== exceptId);
   if (!ms.length) return 1;
   const max = Math.max(...ms.map((m) => m.round || 1));
   const cnt = ms.filter((m) => (m.round || 1) === max).length;
@@ -62,7 +64,7 @@ function fromMatch(m) {
 function orderedPlayers() {
   const sameDay = new Set();
   const count = new Map();
-  for (const m of store.matches) {
+  for (const m of liveMatches()) {
     for (const pid of [...(m.a || []), ...(m.b || [])]) {
       if (!pid) continue;
       count.set(pid, (count.get(pid) || 0) + 1);
@@ -94,16 +96,35 @@ function resultText() {
 export function render(r) {
   if (!store.loaded.matches || !store.loaded.players) return `<div class="center-screen"><div class="spinner"></div></div>`;
   const editing = r.name === "edit";
-  if (editing && !draft) {
-    const m = store.matches.find((x) => x.id === r.param);
-    if (m) draft = fromMatch(m);
-  }
-  if (editing && !draft) return `<div class="empty card"><p>Không tìm thấy trận này (có thể đã bị xóa).</p><a class="btn" href="#/matches">← Danh sách trận</a></div>`;
-  if (editing) {
-    const m = store.matches.find((x) => x.id === r.param);
-    if (m && !canEditMatch(m)) return `<div class="empty card"><p>Bạn không có quyền sửa trận này. Liên hệ admin.</p><a class="btn" href="#/matches">← Danh sách trận</a></div>`;
-  }
+  const admin = isAdmin();
+  const orig = editing ? store.matches.find((x) => x.id === r.param) : null;
+  if (editing && !orig) return `<div class="empty card"><p>Không tìm thấy trận này (có thể đã bị xóa).</p><a class="btn" href="#/matches">← Danh sách trận</a></div>`;
+  if (editing && !canEditMatch(orig)) return `<div class="empty card"><p>${matchStatus(orig) === "approved"
+    ? "Trận đã được admin duyệt nên không sửa được nữa. Cần sửa, hãy liên hệ admin."
+    : "Bạn không có quyền sửa trận này."}</p><a class="btn" href="#/matches">← Danh sách trận</a></div>`;
+  if (editing && !draft) draft = fromMatch(orig);
   if (!editing && !draft.roundTouched) draft.round = suggestRound(draft.date);
+  const st = orig ? matchStatus(orig) : null;
+
+  // Thông báo trạng thái duyệt khi sửa trận
+  let banner = "";
+  if (st === "pending") banner = admin
+    ? `<div class="banner warn">${icon("clock")}<div><b>Chờ duyệt</b> · gửi bởi ${senderLabel(orig)}${orig.createdAt ? ` lúc ${fmtTime(orig.createdAt)}` : ""}. Kiểm tra, sửa nếu cần rồi bấm <b>Duyệt</b>.</div></div>`
+    : `<div class="banner warn">${icon("clock")}<div><b>Đang chờ admin duyệt</b> — chưa tính vào bảng xếp hạng. Bạn vẫn sửa hoặc rút lại được.</div></div>`;
+  else if (st === "rejected") banner = `<div class="banner bad">${icon("ban")}<div><b>Admin đã từ chối</b>${orig.reviewNote ? `: ${esc(orig.reviewNote)}` : ""}.${admin ? " Có thể sửa rồi duyệt lại." : " Sửa lại rồi bấm <b>Gửi lại</b>."}</div></div>`;
+
+  // Nút thao tác theo vai trò + trạng thái
+  const btn = (label) => `<button class="btn primary block lg" id="saveBtn" ${busy ? "disabled" : ""}>${busy ? "Đang lưu…" : label}</button>`;
+  let actions;
+  if (!editing) actions = admin
+    ? btn(`${icon("save")} Lưu trận`)
+    : `${btn(`${icon("upload")} Gửi trận`)}<p class="hint center">${icon("clock")} Trận được tính vào bảng xếp hạng sau khi admin duyệt.</p>`;
+  else if (admin && st !== "approved") actions = `${btn(`${icon("checkCircle")} Duyệt trận`)}
+    ${st === "pending" ? `<button class="btn block" id="rejectBtn">${icon("x")} Từ chối</button>` : ""}
+    <button class="btn danger block" id="delBtn">Xóa trận</button>`;
+  else if (admin) actions = `${btn("Lưu thay đổi")}<button class="btn danger block" id="delBtn">Xóa trận</button>`;
+  else if (st === "rejected") actions = `${btn(`${icon("upload")} Gửi lại`)}<button class="btn danger block" id="delBtn">Xóa trận</button>`;
+  else actions = `${btn("Lưu thay đổi")}<button class="btn danger block" id="delBtn">Rút lại (xóa trận)</button>`;
   const map = playersById();
   const slot = (s, label) => {
     const pid = getSlot(s);
@@ -115,16 +136,17 @@ export function render(r) {
   const players = orderedPlayers();
   const where = new Map();
   SLOTS.forEach((s) => getSlot(s) && where.set(getSlot(s), s[0].toUpperCase()));
-  const noteSuggest = [...new Set(store.matches.map((m) => m.note).filter(Boolean))].slice(0, 15);
+  const noteSuggest = [...new Set(liveMatches().map((m) => m.note).filter(Boolean))].slice(0, 15);
   const shortTeam = (side) => draft[side].filter(Boolean).map((p) => pname(p, map)).join("/") || (side === "a" ? "Đội A" : "Đội B");
   const last = lastSavedId && store.matches.find((m) => m.id === lastSavedId);
 
   return `
   <div class="row between center-y">
-    <h2 class="h">${editing ? "Sửa trận" : "Nhập trận"}</h2>
-    ${editing ? `<a class="btn ghost sm" href="#/matches">Hủy</a>` : ""}
+    <h2 class="h">${editing ? (admin && st !== "approved" ? "Duyệt trận" : "Sửa trận") : "Nhập trận"}</h2>
+    ${editing ? `<a class="btn ghost sm" href="${backHash(orig)}">Hủy</a>` : ""}
   </div>
-  ${last && !editing ? `<div class="saved"><div class="small"><b>${icon("checkCircle")} Vừa lưu</b> · <a href="#/matches">xem danh sách</a></div>${matchCard(last, map)}</div>` : ""}
+  ${banner}
+  ${last && !editing ? `<div class="saved"><div class="small"><b>${icon("checkCircle")} ${matchStatus(last) === "pending" ? "Đã gửi, chờ admin duyệt" : "Vừa lưu"}</b> · <a href="#/matches">xem danh sách</a></div>${matchCard(last, map)}</div>` : ""}
 
   <div class="card stack-s">
     <div class="row gap">
@@ -175,11 +197,11 @@ export function render(r) {
     </label>
   </div>
 
-  <div class="actions">
-    <button class="btn primary block lg" id="saveBtn" ${busy ? "disabled" : ""}>${busy ? "Đang lưu…" : editing ? "Lưu thay đổi" : `${icon("save")} Lưu trận`}</button>
-    ${editing ? `<button class="btn danger block" id="delBtn">Xóa trận</button>` : ""}
-  </div>`;
+  <div class="actions">${actions}</div>`;
 }
+
+// Admin đang duyệt trận chờ duyệt -> xong quay về hàng chờ duyệt; còn lại về danh sách trận
+const backHash = (m) => (isAdmin() && m && matchStatus(m) !== "approved" ? "#/admin" : "#/matches");
 
 export function bind(el, r) {
   if (!draft) return;
@@ -263,19 +285,28 @@ export function bind(el, r) {
       date: draft.date, round: draft.round, bestOf: draft.bestOf,
       a: draft.a.filter(Boolean), b: draft.b.filter(Boolean), sets, note: draft.note.trim()
     };
+    const admin = isAdmin();
     busy = true; refresh();
     try {
       if (editing) {
+        const orig = store.matches.find((x) => x.id === draft.id);
+        const st = matchStatus(orig);
+        const back = backHash(orig);
+        let msg = "Đã lưu thay đổi";
+        if (admin && st !== "approved") { Object.assign(data, reviewFields("approved")); msg = "Đã duyệt trận"; }
+        else if (!admin) { data.status = "pending"; if (st === "rejected") msg = "Đã gửi lại, chờ admin duyệt"; }
         await store.backend.update("matches", draft.id, data);
-        toast("Đã lưu thay đổi");
+        toast(msg);
         draft = null; busy = false;
-        go("#/matches");
+        go(back);
         return;
       }
+      // Admin nhập: được duyệt luôn. Thành viên nhập: chờ admin duyệt mới tính điểm.
       lastSavedId = await store.backend.add("matches", {
-        ...data, createdBy: store.user.uid, createdByName: store.profile?.displayName || store.user.username
+        ...data, status: admin ? "approved" : "pending",
+        createdBy: store.user.uid, createdByName: store.profile?.displayName || store.user.username
       });
-      toast(`Đã lưu trận V${data.round}`);
+      toast(admin ? `Đã lưu trận V${data.round}` : `Đã gửi trận V${data.round}, chờ admin duyệt`);
       draft = blank({ date: draft.date, bestOf: draft.bestOf });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
@@ -284,11 +315,19 @@ export function bind(el, r) {
     busy = false; refresh();
   });
 
+  el.querySelector("#rejectBtn")?.addEventListener("click", async () => {
+    const back = backHash(store.matches.find((x) => x.id === draft.id));
+    if (await rejectMatch(draft.id)) { draft = null; go(back); }
+  });
+
   el.querySelector("#delBtn")?.addEventListener("click", async () => {
-    if (!(await confirmBox("Xóa trận này? Không thể hoàn tác.", "Xóa", true))) return;
+    const orig = store.matches.find((x) => x.id === draft.id);
+    const withdraw = !isAdmin() && matchStatus(orig) === "pending";
+    if (!(await confirmBox(withdraw ? "Rút lại trận này? Trận sẽ bị xóa." : "Xóa trận này? Không thể hoàn tác.", withdraw ? "Rút lại" : "Xóa", true))) return;
+    const back = backHash(orig);
     try {
       await store.backend.remove("matches", draft.id);
-      toast("Đã xóa trận"); draft = null; go("#/matches");
+      toast(withdraw ? "Đã rút lại trận" : "Đã xóa trận"); draft = null; go(back);
     } catch (e) { toast(store.backend.errorText(e), "err"); }
   });
 }

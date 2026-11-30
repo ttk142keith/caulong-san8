@@ -1,6 +1,6 @@
 import { APP, DEMO_MODE } from "./config.js";
 import { icon, medal } from "./icons.js";
-import { store, isAdmin } from "./store.js";
+import { store, isAdmin, isMine, matchStatus, pendingMatches } from "./store.js";
 import { esc, toast } from "./util.js";
 import * as authView from "./views/auth.js";
 import * as rankView from "./views/rank.js";
@@ -45,7 +45,10 @@ function restoreInputs(root, snap) {
 }
 
 function shell(inner, routeName) {
-  const pending = isAdmin() ? store.users.filter((u) => u.status === "pending").length : 0;
+  // Admin: tài khoản + trận đang chờ duyệt. Thành viên: số trận của mình bị từ chối.
+  const pending = isAdmin()
+    ? store.users.filter((u) => u.status === "pending").length + pendingMatches().length
+    : store.matches.filter((m) => isMine(m) && matchStatus(m) === "rejected").length;
   const tab = (r, ic, label, extra = "") =>
     `<a href="#/${r}" class="tab ${routeName === r || (r === "players" && routeName === "player") || (r === "me" && routeName === "admin") ? "on" : ""}">
       <span class="ic">${icon(ic)}</span><span>${label}</span>${extra}</a>`;

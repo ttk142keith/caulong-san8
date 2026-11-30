@@ -1,4 +1,4 @@
-import { store, playersById, pname } from "../store.js";
+import { store, playersById, pname, isAdmin, countedMatches, pendingMatches } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { playerTable, dayRankings, goldBoard } from "../stats.js";
 import { esc, pct, signed, fmtDate, fmtMonth, viCompare } from "../util.js";
@@ -17,14 +17,16 @@ const SORTS = [
 
 export function setScope(s) { scope = s; sortKey = "rank"; sortDir = 1; page = 0; }
 
+// Chỉ trận ĐÃ DUYỆT mới được tính vào bảng xếp hạng
 function scoped() {
-  if (scope.startsWith("m:")) return store.matches.filter((m) => m.date?.startsWith(scope.slice(2)));
-  if (scope.startsWith("d:")) return store.matches.filter((m) => m.date === scope.slice(2));
-  return store.matches;
+  const all = countedMatches();
+  if (scope.startsWith("m:")) return all.filter((m) => m.date?.startsWith(scope.slice(2)));
+  if (scope.startsWith("d:")) return all.filter((m) => m.date === scope.slice(2));
+  return all;
 }
 
 function scopeOptions() {
-  const dates = [...new Set(store.matches.map((m) => m.date))].sort().reverse();
+  const dates = [...new Set(countedMatches().map((m) => m.date))].sort().reverse();
   const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
   if (scope !== "all" && !dates.includes(scope.slice(2)) && !months.includes(scope.slice(2))) scope = "all";
   return `<option value="all">Tất cả thời gian</option>
@@ -52,9 +54,11 @@ export function render() {
   const rows = playerTable(ms, min);
   const days = new Set(ms.map((m) => m.date)).size;
 
-  if (!store.matches.length) {
+  const waiting = pendingMatches().length;
+  const waitHint = waiting ? `<p class="hint">${icon("clock")} ${waiting} trận đang chờ admin duyệt, chưa tính vào bảng. <a href="#/${isAdmin() ? "admin" : "matches"}">Xem</a></p>` : "";
+  if (!countedMatches().length) {
     return `<h2 class="h">Bảng xếp hạng</h2>
-      <div class="empty card"><p>Chưa có trận đấu nào.</p><a class="btn primary" href="#/add">${icon("plus")} Nhập trận đầu tiên</a></div>`;
+      <div class="empty card"><p>${waiting ? "Chưa có trận nào được duyệt." : "Chưa có trận đấu nào."}</p><a class="btn primary" href="#/add">${icon("plus")} Nhập trận</a></div>${waitHint}`;
   }
 
   const qualified = rows.filter((r) => r.qualified);
@@ -68,7 +72,8 @@ export function render() {
       <div><b>${ms.length}</b><span>trận</span></div>
       <div><b>${rows.length}</b><span>VĐV</span></div>
       <div><b>${days}</b><span>buổi</span></div>
-    </div>`;
+    </div>
+    ${waitHint}`;
 
   const podiumHtml = podium.length ? `
     <div class="podium">

@@ -1,9 +1,36 @@
-import { store, playersById, pname } from "../store.js";
+import { store, playersById, pname, pendingMatches, matchStatus } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, matchOrder } from "../stats.js";
-import { esc, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
+import { esc, fmtDate, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
 import { render as rerender } from "../app.js";
 import { SEED_MATCHES } from "../seed-data.js";
+import { matchCard, approveMatches, rejectMatch } from "./common.js";
+
+const MATCH_STATUS = { approved: "Đã duyệt", pending: "Chờ duyệt", rejected: "Từ chối" };
+
+// Hàng chờ duyệt trận: cũ nhất lên trước
+function renderMatchQueue() {
+  const map = playersById();
+  const waiting = pendingMatches().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  return `
+  <h3 class="h3">${icon("clock")} Trận chờ duyệt ${waiting.length ? `<span class="badge inline">${waiting.length}</span>` : ""}</h3>
+  ${waiting.length ? `
+  <p class="hint">Chỉ trận đã duyệt mới được tính vào bảng xếp hạng. Bấm <b>Sửa</b> để chỉnh tỷ số / người chơi trước khi duyệt.</p>
+  <div class="stack-s">
+    ${waiting.map((m) => `
+    <div class="review">
+      <div class="small muted">${fmtDate(m.date, true)}${m.createdAt ? ` · gửi lúc ${fmtTime(m.createdAt)}` : ""}</div>
+      ${matchCard(m, map, null, { edit: false })}
+      <div class="row gap">
+        <button class="btn sm primary grow" data-mok="${m.id}">${icon("check")} Duyệt</button>
+        <a class="btn sm grow" href="#/edit/${m.id}">${icon("pencil")} Sửa</a>
+        <button class="btn sm danger grow" data-mno="${m.id}">${icon("x")} Từ chối</button>
+      </div>
+    </div>`).join("")}
+  </div>
+  ${waiting.length > 1 ? `<button class="btn block" id="approveAll" style="margin-top:8px">${icon("checkCircle")} Duyệt tất cả ${waiting.length} trận</button>` : ""}`
+  : `<div class="card flush"><p class="pad muted">Không có trận nào chờ duyệt.</p></div>`}`;
+}
 
 const USER_RE = /^[a-z0-9._-]{3,20}$/;
 const STATUS = { approved: ["Hoạt động", "ok"], pending: ["Chờ duyệt", "warn"], rejected: ["Từ chối", "bad"], disabled: ["Đã khóa", "bad"] };
@@ -16,8 +43,9 @@ export function renderAdmin() {
     .sort((a, b) => (a.role === "admin" ? -1 : 0) - (b.role === "admin" ? -1 : 0) || (a.displayName || "").localeCompare(b.displayName || "", "vi"));
   return `
   <h2 class="h">Quản trị</h2>
+  ${renderMatchQueue()}
 
-  <h3 class="h3">${icon("clock")} Chờ duyệt ${pending.length ? `<span class="badge inline">${pending.length}</span>` : ""}</h3>
+  <h3 class="h3">${icon("userPlus")} Tài khoản chờ duyệt ${pending.length ? `<span class="badge inline">${pending.length}</span>` : ""}</h3>
   <div class="card flush">
     ${pending.length ? pending.map((u) => `
       <div class="urow">
@@ -73,6 +101,14 @@ export function renderAdmin() {
 export function bindAdmin(el) {
   const b = store.backend;
   const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); } catch (e) { toast(b.errorText(e), "err"); } };
+
+  // Duyệt / từ chối trận
+  el.querySelectorAll("[data-mok]").forEach((x) => x.addEventListener("click", () => { x.disabled = true; approveMatches([x.dataset.mok]); }));
+  el.querySelectorAll("[data-mno]").forEach((x) => x.addEventListener("click", () => rejectMatch(x.dataset.mno)));
+  el.querySelector("#approveAll")?.addEventListener("click", async () => {
+    const ids = pendingMatches().map((m) => m.id);
+    if (ids.length && await confirmBox(`Duyệt cả ${ids.length} trận đang chờ? Hãy chắc đã kiểm tra tỷ số từng trận.`, "Duyệt tất cả")) approveMatches(ids);
+  });
 
   el.querySelectorAll("[data-approve]").forEach((x) => x.addEventListener("click", () =>
     run(() => b.update("users", x.dataset.approve, { status: "approved", reviewedBy: store.user.uid }), "Đã duyệt")));
@@ -163,7 +199,7 @@ async function importExcel() {
     const data = {
       date: m.date, round: m.round, bestOf: 1,
       a: m.teamA.filter(Boolean).map((n) => byFold.get(fold(n))), b: m.teamB.filter(Boolean).map((n) => byFold.get(fold(n))),
-      sets: m.sets, note: m.note || "", createdBy: store.user.uid, createdByName: "Nhập từ Excel"
+      sets: m.sets, note: m.note || "", status: "approved", createdBy: store.user.uid, createdByName: "Nhập từ Excel"
     };
     if (existing.has(matchKey(data))) continue;
     existing.add(matchKey(data));
@@ -178,12 +214,12 @@ async function importExcel() {
 function exportCsv() {
   const map = playersById();
   const q = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const lines = [["Ngày", "Vòng", "Đội A - Người 1", "Đội A - Người 2", "Đội B - Người 1", "Đội B - Người 2", "Set 1", "Set 2", "Set 3", "Tổng điểm A", "Tổng điểm B", "Đội thắng", "Ghi chú", "Người nhập"].map(q).join(",")];
+  const lines = [["Ngày", "Vòng", "Đội A - Người 1", "Đội A - Người 2", "Đội B - Người 1", "Đội B - Người 2", "Set 1", "Set 2", "Set 3", "Tổng điểm A", "Tổng điểm B", "Đội thắng", "Ghi chú", "Người nhập", "Trạng thái"].map(q).join(",")];
   for (const m of [...store.matches].sort(matchOrder)) {
     const r = matchResult(m);
     const s = [0, 1, 2].map((i) => (m.sets?.[i] ? `${m.sets[i].a}-${m.sets[i].b}` : ""));
     lines.push([m.date.split("-").reverse().join("/"), m.round, pname(m.a?.[0], map), m.a?.[1] ? pname(m.a[1], map) : "", pname(m.b?.[0], map), m.b?.[1] ? pname(m.b[1], map) : "",
-      ...s, r.ptsA, r.ptsB, r.winner ? "Đội " + r.winner : "", m.note || "", m.createdByName || ""].map(q).join(","));
+      ...s, r.ptsA, r.ptsB, r.winner ? "Đội " + r.winner : "", m.note || "", m.createdByName || "", MATCH_STATUS[matchStatus(m)]].map(q).join(","));
   }
   download(`caulong-san8-${todayISO()}.csv`, "﻿" + lines.join("\r\n"), "text/csv");
 }
@@ -197,7 +233,7 @@ async function restoreJson(file) {
   const strip = ({ id, createdAt, updatedAt, ...rest }) => rest;
   const ops = [
     ...data.players.map((p) => ({ type: "set", col: "players", id: p.id, data: strip(p) })),
-    ...data.matches.map((m) => ({ type: "set", col: "matches", id: m.id, data: { ...strip(m), createdBy: m.createdBy || store.user.uid } }))
+    ...data.matches.map((m) => ({ type: "set", col: "matches", id: m.id, data: { ...strip(m), status: matchStatus(m), createdBy: m.createdBy || store.user.uid } }))
   ];
   try { await store.backend.batch(ops); toast("Đã khôi phục dữ liệu"); } catch (e) { toast(store.backend.errorText(e), "err"); }
 }
