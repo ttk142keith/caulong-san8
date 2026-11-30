@@ -2,6 +2,12 @@ rules_version = '2';
 // Luật bảo mật Firestore cho app Cầu lông Sân 8.
 // Dán toàn bộ nội dung file này vào: Firebase Console > Firestore Database > Rules > Publish.
 // Nếu đổi APP.bootstrapAdmin / APP.emailDomain trong js/config.js thì sửa hàm isBootstrap() cho khớp.
+//
+// Vai trò (trường users/{uid}.role):
+//   'admin' : cao nhất — toàn quyền, kể cả tạo / khóa / xóa tài khoản và đổi vai trò.
+//   'mod'   : Quản trị viên do admin ủy quyền — duyệt tỷ số, duyệt / từ chối đăng ký,
+//             sửa / xóa trận, quản lý VĐV, cài đặt & dữ liệu. KHÔNG tạo / xóa / khóa tài khoản, không đổi vai trò.
+//   'user'  : Thành viên — xem, gửi trận chờ duyệt.
 service cloud.firestore {
   match /databases/{db}/documents {
 
@@ -10,12 +16,16 @@ service cloud.firestore {
     function me() { return get(myDoc()).data; }
     function approved() { return signedIn() && exists(myDoc()) && me().status == 'approved'; }
     function isAdmin() { return approved() && me().role == 'admin'; }
+    // Ban quản trị = Admin + Quản trị viên
+    function isStaff() { return approved() && me().role in ['admin', 'mod']; }
     function isBootstrap() { return request.auth.token.email == 'admin@san8taodan.app'; }
     function myUsername() { return request.auth.token.email.split('@')[0]; }
+    function validRole(d) { return d.role in ['admin', 'mod', 'user']; }
 
     // ----- Tài khoản -----
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      // Ban quản trị xem được danh sách tài khoản (để duyệt đăng ký)
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
 
       // Tự đăng ký: chỉ được tạo hồ sơ của chính mình ở trạng thái chờ duyệt
       // (riêng tài khoản 'admin' đầu tiên được tự động là admin).
@@ -25,13 +35,26 @@ service cloud.firestore {
           (request.resource.data.role == 'user' && request.resource.data.status == 'pending')
           || (isBootstrap() && request.resource.data.role == 'admin' && request.resource.data.status == 'approved')
         );
-      // Admin tạo sẵn tài khoản cho người khác
-      allow create: if isAdmin();
+      // Chỉ Admin tạo sẵn tài khoản cho người khác
+      allow create: if isAdmin() && request.auth.uid != uid && validRole(request.resource.data);
 
-      // Admin duyệt / từ chối / khóa / đổi quyền. Người dùng chỉ được đổi tên hiển thị của mình.
-      allow update: if isAdmin()
+      allow update: if
+        // Admin: duyệt / từ chối / khóa / đổi vai trò người khác.
+        // Với chính mình chỉ được đổi tên hiển thị (tránh tự hạ quyền hay tự khóa).
+        (isAdmin() && validRole(request.resource.data)
+          && (request.auth.uid != uid
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt'])))
+        // Quản trị viên: chỉ duyệt / từ chối yêu cầu đăng ký của Thành viên (không đổi vai trò, không khóa)
+        || (isStaff() && request.auth.uid != uid
+            && resource.data.role == 'user'
+            && resource.data.status in ['pending', 'rejected']
+            && request.resource.data.status in ['approved', 'rejected']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']))
+        // Người dùng: chỉ đổi tên hiển thị của mình
         || (request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt']));
+
+      // Chỉ Admin xóa tài khoản, và không tự xóa mình
       allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
@@ -41,17 +64,17 @@ service cloud.firestore {
       allow create: if approved()
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
-      allow update, delete: if isAdmin();
+      allow update, delete: if isStaff();
     }
 
     // ----- Trận đấu -----
     // Quy trình duyệt:
     //   status = 'pending'  : thành viên vừa gửi, CHƯA tính điểm
-    //            'approved' : admin đã duyệt, được tính vào xếp hạng
-    //            'rejected' : admin từ chối (kèm lý do reviewNote), không tính điểm
+    //            'approved' : Admin / Quản trị viên đã duyệt, được tính vào xếp hạng
+    //            'rejected' : bị từ chối (kèm lý do reviewNote), không tính điểm
     //   Trận cũ không có trường status được coi là 'approved'.
     // Thành viên chỉ được GỬI trận ở trạng thái chờ duyệt; được sửa / gửi lại / rút lại
-    // trận của chính mình khi trận còn chờ duyệt hoặc bị từ chối. Đã duyệt thì chỉ admin sửa/xóa.
+    // trận của chính mình khi trận còn chờ duyệt hoặc bị từ chối. Đã duyệt thì chỉ ban quản trị sửa/xóa.
     function statusOf(d) { return d.get('status', 'approved'); }
     function validSet(s) {
       return s is map && s.a is int && s.b is int
@@ -80,10 +103,10 @@ service cloud.firestore {
     match /matches/{id} {
       allow read: if approved();
 
-      // Admin: nhập trận (được duyệt luôn), nhập Excel, khôi phục sao lưu.
+      // Ban quản trị: nhập trận (được duyệt luôn), nhập Excel, khôi phục sao lưu.
       // Thành viên: chỉ gửi trận CHỜ DUYỆT, đúng tên mình, thời điểm do máy chủ ghi.
       allow create: if approved() && validMatch(request.resource.data) && (
-        isAdmin()
+        isStaff()
         || (request.resource.data.status == 'pending'
             && request.resource.data.createdBy == request.auth.uid
             && request.resource.data.createdAt == request.time
@@ -92,11 +115,11 @@ service cloud.firestore {
                  ['date', 'round', 'bestOf', 'a', 'b', 'sets', 'note', 'status', 'createdBy', 'createdByName', 'createdAt']))
       );
 
-      // Admin: sửa mọi trận, duyệt / từ chối.
+      // Ban quản trị: sửa mọi trận, duyệt / từ chối.
       // Thành viên: sửa trận của mình khi còn chờ duyệt hoặc bị từ chối; sau khi sửa luôn quay về chờ duyệt.
       // Không được đụng tới người gửi, thời điểm gửi, thông tin duyệt.
       allow update: if approved() && validMatch(request.resource.data) && (
-        isAdmin()
+        isStaff()
         || (resource.data.createdBy == request.auth.uid
             && statusOf(resource.data) in ['pending', 'rejected']
             && request.resource.data.status == 'pending'
@@ -105,8 +128,8 @@ service cloud.firestore {
                  ['date', 'round', 'bestOf', 'a', 'b', 'sets', 'note', 'status', 'updatedAt']))
       );
 
-      // Admin xóa mọi trận; người gửi rút lại trận của mình khi chưa được duyệt.
-      allow delete: if isAdmin()
+      // Ban quản trị xóa mọi trận; người gửi rút lại trận của mình khi chưa được duyệt.
+      allow delete: if isStaff()
         || (approved() && resource.data.createdBy == request.auth.uid
             && statusOf(resource.data) in ['pending', 'rejected']);
     }
@@ -114,7 +137,7 @@ service cloud.firestore {
     // ----- Cài đặt -----
     match /settings/{id} {
       allow read: if approved();
-      allow write: if isAdmin();
+      allow write: if isStaff();
     }
   }
 }

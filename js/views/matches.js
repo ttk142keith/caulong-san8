@@ -51,7 +51,7 @@ export function render() {
     return `<h3 class="h3 sticky">${fmtDate(d, true)} <span class="muted small">· ${counts} · ${people.size} VĐV</span></h3>
       <div class="stack-s">${list.slice().reverse().map((m) => matchCard(m, map, player || null)).join("")}</div>`;
   }).join("") : `<div class="empty card"><p>Không có trận nào.</p><a class="btn primary" href="#/add">${icon("plus")} Nhập trận</a></div>`}
-  <p class="hint">${icon("clock")} Trận thành viên gửi phải được admin duyệt mới được tính điểm. Khi trận còn chờ duyệt, người gửi tự sửa hoặc rút lại được; đã duyệt thì chỉ admin sửa/xóa được.</p>`;
+  <p class="hint">${icon("clock")} Trận thành viên gửi phải được Admin hoặc Quản trị viên duyệt mới được tính điểm. Khi trận còn chờ duyệt, người gửi tự sửa hoặc rút lại được; đã duyệt thì chỉ admin sửa/xóa được.</p>`;
 }
 
 export function bind(el) {

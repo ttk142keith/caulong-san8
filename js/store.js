@@ -11,7 +11,12 @@ export const store = {
   loaded: { players: false, matches: false }
 };
 
+// Vai trò: Admin (cao nhất) > Quản trị viên (admin ủy quyền) > Thành viên
+export const ROLES = { admin: "Admin", mod: "Quản trị viên", user: "Thành viên" };
 export const isAdmin = () => store.profile?.role === "admin" && store.profile?.status === "approved";
+// Ban quản trị = Admin + Quản trị viên: duyệt tỷ số, duyệt đăng ký, sửa/xóa trận, quản lý VĐV, cài đặt & dữ liệu.
+// Riêng tạo / xóa / khóa tài khoản và đổi vai trò chỉ Admin.
+export const isStaff = () => ["admin", "mod"].includes(store.profile?.role) && store.profile?.status === "approved";
 
 export function playersById() {
   const m = new Map();
@@ -25,9 +30,9 @@ export const sortedPlayers = (onlyActive = false) =>
   store.players.filter((p) => !onlyActive || p.active !== false).sort((a, b) => viCompare(a.name, b.name));
 
 // ----- Trạng thái trận (quy trình duyệt) -----
-// pending : thành viên vừa gửi, chờ admin duyệt — CHƯA tính điểm
-// approved: admin đã duyệt (hoặc admin tự nhập) — được tính vào xếp hạng, thống kê
-// rejected: admin từ chối (lý do ở reviewNote) — không tính điểm, chỉ người gửi và admin thấy
+// pending : thành viên vừa gửi, chờ ban quản trị duyệt — CHƯA tính điểm
+// approved: Admin / Quản trị viên đã duyệt (hoặc tự nhập) — được tính vào xếp hạng, thống kê
+// rejected: bị từ chối (lý do ở reviewNote) — không tính điểm, chỉ người gửi và ban quản trị thấy
 // Trận cũ không có trường status được coi là đã duyệt.
 export const matchStatus = (m) => m?.status || "approved";
 export const isMine = (m) => !!store.user && m?.createdBy === store.user.uid;
@@ -35,16 +40,16 @@ export const countedMatches = () => store.matches.filter((m) => matchStatus(m) =
 export const pendingMatches = () => store.matches.filter((m) => matchStatus(m) === "pending");
 // Dùng để gợi ý vòng / VĐV khi nhập: bỏ qua trận bị từ chối
 export const liveMatches = () => store.matches.filter((m) => matchStatus(m) !== "rejected");
-// Danh sách trận: trận bị từ chối chỉ người gửi và admin thấy
-export const visibleMatches = () => store.matches.filter((m) => matchStatus(m) !== "rejected" || isAdmin() || isMine(m));
+// Danh sách trận: trận bị từ chối chỉ người gửi và ban quản trị thấy
+export const visibleMatches = () => store.matches.filter((m) => matchStatus(m) !== "rejected" || isStaff() || isMine(m));
 
-// Admin sửa mọi trận. Thành viên chỉ sửa / gửi lại / rút lại trận của mình khi chưa được duyệt.
+// Ban quản trị sửa mọi trận. Thành viên chỉ sửa / gửi lại / rút lại trận của mình khi chưa được duyệt.
 export function canEditMatch(m) {
-  if (isAdmin()) return true;
+  if (isStaff()) return true;
   return isMine(m) && matchStatus(m) !== "approved";
 }
 
-// Các trường ghi lại khi admin duyệt / từ chối
+// Các trường ghi lại khi duyệt / từ chối
 export const reviewFields = (status, note = "") => ({
   status, reviewNote: note,
   reviewedBy: store.user?.uid || null,

@@ -1,11 +1,11 @@
-import { store, pname, canEditMatch, matchStatus, isAdmin, reviewFields } from "../store.js";
+import { store, pname, canEditMatch, matchStatus, isStaff, reviewFields } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, sideIds } from "../stats.js";
 import { esc, toast, promptBox } from "../util.js";
 
-// Tên người gửi trận; admin thấy thêm @tên đăng nhập thật (tên hiển thị có thể tự đổi)
+// Tên người gửi trận; ban quản trị thấy thêm @tên đăng nhập thật (tên hiển thị có thể tự đổi)
 export function senderLabel(m) {
-  const u = isAdmin() ? store.users.find((x) => x.id === m.createdBy) : null;
+  const u = isStaff() ? store.users.find((x) => x.id === m.createdBy) : null;
   return `${esc(m.createdByName || "?")}${u ? ` <span class="muted">@${esc(u.username)}</span>` : ""}`;
 }
 
@@ -36,7 +36,7 @@ export function matchCard(m, map, highlightPid = null, { edit = true } = {}) {
   </div>`;
 }
 
-// ----- Admin duyệt / từ chối trận -----
+// ----- Admin / Quản trị viên duyệt / từ chối trận -----
 export async function approveMatches(ids) {
   const b = store.backend;
   try {

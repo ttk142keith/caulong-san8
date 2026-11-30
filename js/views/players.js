@@ -1,4 +1,4 @@
-import { store, playersById, pname, isAdmin, countedMatches } from "../store.js";
+import { store, playersById, pname, isStaff, countedMatches } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { playerTable, relations, matchOrder, dayRankings } from "../stats.js";
 import { esc, pct, signed, fold, toast, confirmBox, promptBox, viCompare } from "../util.js";
@@ -32,12 +32,12 @@ function list() {
       return `<a class="prow" data-fold="${esc(fold(p.name))}" href="#/player/${p.id}">
         <div class="avatar">${esc((p.name || "?").slice(0, 1).toUpperCase())}</div>
         <div class="pmain"><div class="pname">${esc(p.name)} ${p.active === false ? `<span class="tag muted">ẩn</span>` : ""}</div>
-          <div class="small muted">${s ? `${s.played} trận · ${s.won}T-${s.lost}B · ${s.days} buổi` : "Chưa thi đấu"}</div></div>
+          <div class="small muted">${s ? `<span class="nw">${s.played} trận</span> | <span class="nw">${s.won} thắng - ${s.lost} thua</span> | <span class="nw">${s.days} buổi</span>` : "Chưa thi đấu"}</div></div>
         <div class="pnum">${s ? `<div class="big">${pct(s.rate)}</div><div class="small ${s.diff >= 0 ? "pos" : "neg"}">${signed(s.diff)}</div>` : ""}</div>
       </a>`;
     }).join("") || `<p class="pad muted">Không có VĐV.</p>`}
   </div>
-  ${isAdmin() && hiddenCount ? `<label class="check"><input type="checkbox" id="showHidden" ${showHidden ? "checked" : ""}> Hiện VĐV đã ẩn (${hiddenCount})</label>` : ""}`;
+  ${isStaff() && hiddenCount ? `<label class="check"><input type="checkbox" id="showHidden" ${showHidden ? "checked" : ""}> Hiện VĐV đã ẩn (${hiddenCount})</label>` : ""}`;
 }
 
 function bindList(el) {
@@ -94,7 +94,7 @@ function detail(pid) {
       <div class="muted small">${overall?.qualified ? `Hạng ${overall.rank} tổng` : "Chưa đủ trận để xếp hạng"}${overall?.title ? ` · <span class="tag ${overall.tk}">${overall.title}</span>` : ""}</div>
       ${streak > 1 ? `<div class="small ${kind === "W" ? "pos" : "neg"}">${kind === "W" ? icon("flame") + " Chuỗi thắng" : icon("trendDown") + " Chuỗi thua"} ${streak} trận</div>` : ""}
     </div>
-    ${isAdmin() ? `<button class="icon-btn" id="pMenu" aria-label="Quản lý VĐV">${icon("more")}</button>` : ""}
+    ${isStaff() ? `<button class="icon-btn" id="pMenu" aria-label="Quản lý VĐV">${icon("more")}</button>` : ""}
   </div>
   <div class="grid4">
     <div class="kpi"><b>${s.played}</b><span>Trận</span></div>
@@ -104,7 +104,7 @@ function detail(pid) {
   </div>
   <div class="card small kv">
     <div><span>Thắng – Thua</span><b>${s.won} – ${s.lost}</b></div>
-    <div><span>Điểm ghi / mất</span><b>${s.pf} / ${s.pa}</b></div>
+    <div><span>Điểm cộng / trừ</span><b>${s.pf} / ${s.pa}</b></div>
     <div><span>Set thắng / thua</span><b>${s.setsW} / ${s.setsL}</b></div>
     <div><span>Số lần Top buổi</span><b class="medals">${dayTops.map((n, i) => `<span class="dtop">${medal(i + 1, 16)} ${n}</span>`).join("")}</b></div>
     <div><span>Phong độ gần đây</span><b class="form">${fullForm.slice(-10).map((x) => `<i class="dot ${x === "W" ? "w" : "l"}"></i>`).join("") || "–"}</b></div>

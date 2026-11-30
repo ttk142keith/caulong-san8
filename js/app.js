@@ -1,6 +1,6 @@
 import { APP, DEMO_MODE } from "./config.js";
 import { icon, medal } from "./icons.js";
-import { store, isAdmin, isMine, matchStatus, pendingMatches } from "./store.js";
+import { store, isStaff, isMine, matchStatus, pendingMatches } from "./store.js";
 import { esc, toast } from "./util.js";
 import * as authView from "./views/auth.js";
 import * as rankView from "./views/rank.js";
@@ -45,8 +45,8 @@ function restoreInputs(root, snap) {
 }
 
 function shell(inner, routeName) {
-  // Admin: tài khoản + trận đang chờ duyệt. Thành viên: số trận của mình bị từ chối.
-  const pending = isAdmin()
+  // Ban quản trị: tài khoản + trận đang chờ duyệt. Thành viên: số trận của mình bị từ chối.
+  const pending = isStaff()
     ? store.users.filter((u) => u.status === "pending").length + pendingMatches().length
     : store.matches.filter((m) => isMine(m) && matchStatus(m) === "rejected").length;
   const tab = (r, ic, label, extra = "") =>
@@ -63,7 +63,7 @@ function shell(inner, routeName) {
     ${tab("matches", "list", "Trận đấu")}
     <a href="#/add" class="tab add ${routeName === "add" ? "on" : ""}" aria-label="Nhập trận"><span class="plus">${icon("plus")}</span></a>
     ${tab("players", "users", "VĐV")}
-    ${tab("me", isAdmin() ? "shield" : "user", isAdmin() ? "Quản trị" : "Tôi", pending ? `<b class="badge">${pending}</b>` : "")}
+    ${tab("me", isStaff() ? "shield" : "user", isStaff() ? "Quản trị" : "Tôi", pending ? `<b class="badge">${pending}</b>` : "")}
   </nav>`;
 }
 
@@ -105,7 +105,7 @@ function startData() {
   unsubs.push(b.watchCol("players", (x) => { ok(); store.players = x; store.loaded.players = true; render(); }, dataErr));
   unsubs.push(b.watchCol("matches", (x) => { ok(); store.matches = x; store.loaded.matches = true; render(); }, dataErr));
   unsubs.push(b.watchDoc("settings", "app", (x) => { store.settings = { minMatches: 5, ...(x || {}) }; render(); }, dataErr));
-  if (isAdmin()) unsubs.push(b.watchCol("users", (x) => { store.users = x; render(); }, dataErr));
+  if (isStaff()) unsubs.push(b.watchCol("users", (x) => { store.users = x; render(); }, dataErr));
 }
 
 async function boot() {
@@ -133,9 +133,9 @@ async function boot() {
       store.profile = p;
       const approved = p.status === "approved";
       phase = approved ? "app" : "status";
-      if (approved && (wasApproved !== true || wasAdmin !== isAdmin())) startData();
+      if (approved && (wasApproved !== true || wasAdmin !== isStaff())) startData();
       if (!approved) stopData();
-      wasAdmin = isAdmin(); wasApproved = approved;
+      wasAdmin = isStaff(); wasApproved = approved;
       render();
     }, onErr);
   });

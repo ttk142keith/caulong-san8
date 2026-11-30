@@ -31,7 +31,7 @@ export function renderAuth() {
         ${pwField("password", "Mật khẩu", reg ? "new-password" : "current-password")}
         ${reg ? `${pwField("password2", "Nhập lại mật khẩu", "new-password")}` : ""}
         <button class="btn primary block" ${busy ? "disabled" : ""}>${busy ? "Đang xử lý…" : reg ? "Gửi đăng ký" : "Đăng nhập"}</button>
-        ${reg ? `<p class="hint">Sau khi đăng ký, tài khoản cần được <b>admin duyệt</b> mới sử dụng được.</p>` : ""}
+        ${reg ? `<p class="hint">Sau khi đăng ký, tài khoản cần được <b>ban quản trị duyệt</b> mới sử dụng được.</p>` : ""}
       </form>
     </div>
     ${DEMO_MODE && !PREVIEW ? `<div class="card demo-note"><b>Chế độ DEMO</b> — chưa cấu hình Firebase, dữ liệu chỉ lưu trên máy này.<br>
@@ -52,7 +52,7 @@ export function bindAuth(root) {
     busy = true; refresh(root, f);
     try {
       if (mode === "login") await store.backend.login(username, f.password);
-      else { await store.backend.register(username, f.password, (f.displayName || "").trim()); mode = "login"; toast("Đã gửi đăng ký, chờ admin duyệt"); }
+      else { await store.backend.register(username, f.password, (f.displayName || "").trim()); mode = "login"; toast("Đã gửi đăng ký, chờ duyệt"); }
     } catch (err) {
       toast(store.backend.errorText(err), "err");
     } finally {
@@ -71,7 +71,7 @@ function refresh(root, values) {
 export function renderStatus() {
   const p = store.profile || {};
   const map = {
-    pending: ["clock", "Đang chờ duyệt", "Yêu cầu đăng ký của bạn đã được gửi. Vui lòng chờ admin duyệt — trang sẽ tự chuyển khi được duyệt."],
+    pending: ["clock", "Đang chờ duyệt", "Yêu cầu đăng ký của bạn đã được gửi. Vui lòng chờ ban quản trị duyệt — trang sẽ tự chuyển khi được duyệt."],
     rejected: ["ban", "Đăng ký bị từ chối", "Yêu cầu đăng ký đã bị admin từ chối. Liên hệ admin nếu có nhầm lẫn."],
     disabled: ["lock", "Tài khoản đã bị khóa", "Tài khoản tạm thời bị khóa. Liên hệ admin để mở lại."]
   };

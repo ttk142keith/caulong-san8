@@ -1,4 +1,4 @@
-import { store, playersById, pname, isAdmin, countedMatches, pendingMatches } from "../store.js";
+import { store, playersById, pname, isStaff, countedMatches, pendingMatches } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { playerTable, dayRankings, goldBoard } from "../stats.js";
 import { esc, pct, signed, fmtDate, fmtMonth, viCompare } from "../util.js";
@@ -12,7 +12,7 @@ let page = 0;               // trang hiện tại của bảng xếp hạng
 const PAGE_SIZE = Number(new URLSearchParams(location.search).get("ps")) || 10;
 
 const SORTS = [
-  ["rank", "Hạng"], ["rate", "% Thắng"], ["won", "Thắng"], ["diff", "Hiệu số"], ["played", "Số trận"], ["pf", "Điểm ghi"], ["name", "Tên"]
+  ["rank", "Hạng"], ["rate", "% Thắng"], ["won", "Thắng"], ["diff", "Hiệu số"], ["played", "Số trận"], ["pf", "Điểm cộng"], ["name", "Tên"]
 ];
 
 export function setScope(s) { scope = s; sortKey = "rank"; sortDir = 1; page = 0; }
@@ -55,7 +55,7 @@ export function render() {
   const days = new Set(ms.map((m) => m.date)).size;
 
   const waiting = pendingMatches().length;
-  const waitHint = waiting ? `<p class="hint">${icon("clock")} ${waiting} trận đang chờ admin duyệt, chưa tính vào bảng. <a href="#/${isAdmin() ? "admin" : "matches"}">Xem</a></p>` : "";
+  const waitHint = waiting ? `<p class="hint">${icon("clock")} ${waiting} trận đang chờ duyệt, chưa tính vào bảng. <a href="#/${isStaff() ? "admin" : "matches"}">Xem</a></p>` : "";
   if (!countedMatches().length) {
     return `<h2 class="h">Bảng xếp hạng</h2>
       <div class="empty card"><p>${waiting ? "Chưa có trận nào được duyệt." : "Chưa có trận đấu nào."}</p><a class="btn primary" href="#/add">${icon("plus")} Nhập trận</a></div>${waitHint}`;
@@ -96,7 +96,7 @@ export function render() {
       ${r.qualified && r.rank <= 3 ? `<div class="rk m">${medal(r.rank, 26)}</div>` : `<div class="rk">${r.qualified ? r.rank : "–"}</div>`}
       <div class="pmain">
         <div class="pname">${esc(pname(r.pid, map))} ${r.title ? `<span class="tag ${r.tk}">${r.title}</span>` : ""}</div>
-        <div class="small muted">${r.played} trận · ${r.won}T-${r.lost}B · Ghi ${r.pf} / Mất ${r.pa}</div>
+        <div class="small muted"><span class="nw">${r.played} trận</span> | <span class="nw">${r.won} thắng - ${r.lost} thua</span><span class="sep"> | </span><span class="nw pts">Cộng ${r.pf} / Trừ ${r.pa}</span></div>
         <div class="form">${formDots(r.form)}</div>
       </div>
       <div class="pnum">

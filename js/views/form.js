@@ -1,4 +1,4 @@
-import { store, playersById, pname, canEditMatch, isAdmin, matchStatus, liveMatches, reviewFields } from "../store.js";
+import { store, playersById, pname, canEditMatch, isStaff, matchStatus, liveMatches, reviewFields } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, validateMatch } from "../stats.js";
 import { esc, fmtDate, fmtTime, todayISO, toast, confirmBox, promptBox, fold } from "../util.js";
@@ -96,11 +96,11 @@ function resultText() {
 export function render(r) {
   if (!store.loaded.matches || !store.loaded.players) return `<div class="center-screen"><div class="spinner"></div></div>`;
   const editing = r.name === "edit";
-  const admin = isAdmin();
+  const admin = isStaff();
   const orig = editing ? store.matches.find((x) => x.id === r.param) : null;
   if (editing && !orig) return `<div class="empty card"><p>Không tìm thấy trận này (có thể đã bị xóa).</p><a class="btn" href="#/matches">← Danh sách trận</a></div>`;
   if (editing && !canEditMatch(orig)) return `<div class="empty card"><p>${matchStatus(orig) === "approved"
-    ? "Trận đã được admin duyệt nên không sửa được nữa. Cần sửa, hãy liên hệ admin."
+    ? "Trận đã được duyệt nên không sửa được nữa. Cần sửa, hãy liên hệ Admin hoặc Quản trị viên."
     : "Bạn không có quyền sửa trận này."}</p><a class="btn" href="#/matches">← Danh sách trận</a></div>`;
   if (editing && !draft) draft = fromMatch(orig);
   if (!editing && !draft.roundTouched) draft.round = suggestRound(draft.date);
@@ -110,7 +110,7 @@ export function render(r) {
   let banner = "";
   if (st === "pending") banner = admin
     ? `<div class="banner warn">${icon("clock")}<div><b>Chờ duyệt</b> · gửi bởi ${senderLabel(orig)}${orig.createdAt ? ` lúc ${fmtTime(orig.createdAt)}` : ""}. Kiểm tra, sửa nếu cần rồi bấm <b>Duyệt</b>.</div></div>`
-    : `<div class="banner warn">${icon("clock")}<div><b>Đang chờ admin duyệt</b> — chưa tính vào bảng xếp hạng. Bạn vẫn sửa hoặc rút lại được.</div></div>`;
+    : `<div class="banner warn">${icon("clock")}<div><b>Đang chờ duyệt</b> — chưa tính vào bảng xếp hạng. Bạn vẫn sửa hoặc rút lại được.</div></div>`;
   else if (st === "rejected") banner = `<div class="banner bad">${icon("ban")}<div><b>Admin đã từ chối</b>${orig.reviewNote ? `: ${esc(orig.reviewNote)}` : ""}.${admin ? " Có thể sửa rồi duyệt lại." : " Sửa lại rồi bấm <b>Gửi lại</b>."}</div></div>`;
 
   // Nút thao tác theo vai trò + trạng thái
@@ -118,7 +118,7 @@ export function render(r) {
   let actions;
   if (!editing) actions = admin
     ? btn(`${icon("save")} Lưu trận`)
-    : `${btn(`${icon("upload")} Gửi trận`)}<p class="hint center">${icon("clock")} Trận được tính vào bảng xếp hạng sau khi admin duyệt.</p>`;
+    : `${btn(`${icon("upload")} Gửi trận`)}<p class="hint center">${icon("clock")} Trận được tính vào bảng xếp hạng sau khi Admin hoặc Quản trị viên duyệt.</p>`;
   else if (admin && st !== "approved") actions = `${btn(`${icon("checkCircle")} Duyệt trận`)}
     ${st === "pending" ? `<button class="btn block" id="rejectBtn">${icon("x")} Từ chối</button>` : ""}
     <button class="btn danger block" id="delBtn">Xóa trận</button>`;
@@ -146,7 +146,7 @@ export function render(r) {
     ${editing ? `<a class="btn ghost sm" href="${backHash(orig)}">Hủy</a>` : ""}
   </div>
   ${banner}
-  ${last && !editing ? `<div class="saved"><div class="small"><b>${icon("checkCircle")} ${matchStatus(last) === "pending" ? "Đã gửi, chờ admin duyệt" : "Vừa lưu"}</b> · <a href="#/matches">xem danh sách</a></div>${matchCard(last, map)}</div>` : ""}
+  ${last && !editing ? `<div class="saved"><div class="small"><b>${icon("checkCircle")} ${matchStatus(last) === "pending" ? "Đã gửi, chờ duyệt" : "Vừa lưu"}</b> · <a href="#/matches">xem danh sách</a></div>${matchCard(last, map)}</div>` : ""}
 
   <div class="card stack-s">
     <div class="row gap">
@@ -200,8 +200,8 @@ export function render(r) {
   <div class="actions">${actions}</div>`;
 }
 
-// Admin đang duyệt trận chờ duyệt -> xong quay về hàng chờ duyệt; còn lại về danh sách trận
-const backHash = (m) => (isAdmin() && m && matchStatus(m) !== "approved" ? "#/admin" : "#/matches");
+// Ban quản trị đang duyệt trận chờ duyệt -> xong quay về hàng chờ duyệt; còn lại về danh sách trận
+const backHash = (m) => (isStaff() && m && matchStatus(m) !== "approved" ? "#/admin" : "#/matches");
 
 export function bind(el, r) {
   if (!draft) return;
@@ -248,7 +248,7 @@ export function bind(el, r) {
     if (!name) return;
     const dup = store.players.find((p) => fold(p.name) === fold(name));
     let pid = dup?.id;
-    if (dup && dup.active === false && isAdmin()) await store.backend.update("players", dup.id, { active: true });
+    if (dup && dup.active === false && isStaff()) await store.backend.update("players", dup.id, { active: true });
     if (!dup) {
       try { pid = await store.backend.add("players", { name, active: true, createdBy: store.user.uid }); }
       catch (e) { return toast(store.backend.errorText(e), "err"); }
@@ -285,7 +285,7 @@ export function bind(el, r) {
       date: draft.date, round: draft.round, bestOf: draft.bestOf,
       a: draft.a.filter(Boolean), b: draft.b.filter(Boolean), sets, note: draft.note.trim()
     };
-    const admin = isAdmin();
+    const admin = isStaff();
     busy = true; refresh();
     try {
       if (editing) {
@@ -294,19 +294,19 @@ export function bind(el, r) {
         const back = backHash(orig);
         let msg = "Đã lưu thay đổi";
         if (admin && st !== "approved") { Object.assign(data, reviewFields("approved")); msg = "Đã duyệt trận"; }
-        else if (!admin) { data.status = "pending"; if (st === "rejected") msg = "Đã gửi lại, chờ admin duyệt"; }
+        else if (!admin) { data.status = "pending"; if (st === "rejected") msg = "Đã gửi lại, chờ duyệt"; }
         await store.backend.update("matches", draft.id, data);
         toast(msg);
         draft = null; busy = false;
         go(back);
         return;
       }
-      // Admin nhập: được duyệt luôn. Thành viên nhập: chờ admin duyệt mới tính điểm.
+      // Admin / Quản trị viên nhập: được duyệt luôn. Thành viên nhập: chờ duyệt mới tính điểm.
       lastSavedId = await store.backend.add("matches", {
         ...data, status: admin ? "approved" : "pending",
         createdBy: store.user.uid, createdByName: store.profile?.displayName || store.user.username
       });
-      toast(admin ? `Đã lưu trận V${data.round}` : `Đã gửi trận V${data.round}, chờ admin duyệt`);
+      toast(admin ? `Đã lưu trận V${data.round}` : `Đã gửi trận V${data.round}, chờ duyệt`);
       draft = blank({ date: draft.date, bestOf: draft.bestOf });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
@@ -322,7 +322,7 @@ export function bind(el, r) {
 
   el.querySelector("#delBtn")?.addEventListener("click", async () => {
     const orig = store.matches.find((x) => x.id === draft.id);
-    const withdraw = !isAdmin() && matchStatus(orig) === "pending";
+    const withdraw = !isStaff() && matchStatus(orig) === "pending";
     if (!(await confirmBox(withdraw ? "Rút lại trận này? Trận sẽ bị xóa." : "Xóa trận này? Không thể hoàn tác.", withdraw ? "Rút lại" : "Xóa", true))) return;
     const back = backHash(orig);
     try {

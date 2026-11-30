@@ -414,3 +414,11 @@ i.today { display: inline-block; width: 7px; height: 7px; border-radius: 50%; ba
 .review > .small { margin: 0 2px 6px; }
 .review .match { box-shadow: none; margin-bottom: 8px; }
 .hint a { color: var(--brand); text-decoration: underline; }
+
+/* Vai trò & dòng thống kê */
+.nw { white-space: nowrap; }
+.tag.mod { background: color-mix(in srgb, var(--a) 14%, transparent); color: var(--a); }
+.h .tag { font-size: 12px; vertical-align: middle; margin-left: 4px; }
+
+/* Màn hình hẹp: phần Cộng/Trừ xuống dòng gọn gàng, không để dấu | treo cuối dòng */
+@media (max-width: 520px) { .prow .sep { display: none; } .prow .pts { display: block; } }

@@ -1,4 +1,4 @@
-import { store, playersById, pname, pendingMatches, matchStatus } from "../store.js";
+import { store, playersById, pname, pendingMatches, matchStatus, isAdmin, ROLES } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, matchOrder } from "../stats.js";
 import { esc, fmtDate, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
@@ -39,10 +39,12 @@ let busy = false;
 
 export function renderAdmin() {
   const pending = store.users.filter((u) => u.status === "pending").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const RANK = { admin: 0, mod: 1, user: 2 };
+  const admin = isAdmin();
   const others = store.users.filter((u) => u.status !== "pending")
-    .sort((a, b) => (a.role === "admin" ? -1 : 0) - (b.role === "admin" ? -1 : 0) || (a.displayName || "").localeCompare(b.displayName || "", "vi"));
+    .sort((a, b) => (RANK[a.role] ?? 2) - (RANK[b.role] ?? 2) || (a.displayName || "").localeCompare(b.displayName || "", "vi"));
   return `
-  <h2 class="h">Quản trị</h2>
+  <h2 class="h">Quản trị <span class="tag ${admin ? "" : "muted"}">${icon("shield")} ${ROLES[store.profile?.role] || ""}</span></h2>
   ${renderMatchQueue()}
 
   <h3 class="h3">${icon("userPlus")} Tài khoản chờ duyệt ${pending.length ? `<span class="badge inline">${pending.length}</span>` : ""}</h3>
@@ -56,13 +58,14 @@ export function renderAdmin() {
   </div>
 
   <div class="row between center-y"><h3 class="h3">${icon("users")} Tài khoản (${others.length})</h3>
-    <button class="btn sm ${showCreate ? "ghost" : "primary"}" id="toggleCreate">${showCreate ? "Đóng" : icon("userPlus") + " Tạo tài khoản"}</button></div>
-  ${showCreate ? `
+    ${admin ? `<button class="btn sm ${showCreate ? "ghost" : "primary"}" id="toggleCreate">${showCreate ? "Đóng" : icon("userPlus") + " Tạo tài khoản"}</button>` : ""}</div>
+  ${!admin ? `<p class="hint">Chỉ Admin được tạo, khóa, xóa tài khoản và đổi vai trò.</p>` : ""}
+  ${admin && showCreate ? `
   <form class="card stack-s" id="createForm" autocomplete="off">
     <label class="field"><span>Tên hiển thị</span><input name="cDisplay" required maxlength="40"></label>
     <label class="field"><span>Tên đăng nhập (viết liền, không dấu)</span><input name="cUser" required autocapitalize="none" spellcheck="false"></label>
     <label class="field"><span>Mật khẩu ban đầu (≥ 6 ký tự)</span><input name="cPass" required minlength="6" autocomplete="new-password"></label>
-    <label class="field"><span>Quyền</span><select name="cRole" class="select"><option value="user">Thành viên (xem + nhập trận)</option><option value="admin">Quản trị viên</option></select></label>
+    <label class="field"><span>Quyền</span><select name="cRole" class="select"><option value="user">Thành viên (xem + gửi trận chờ duyệt)</option><option value="mod">Quản trị viên (duyệt tỷ số, duyệt đăng ký)</option><option value="admin">Admin (toàn quyền)</option></select></label>
     <button class="btn primary" ${busy ? "disabled" : ""}>${busy ? "Đang tạo…" : "Tạo tài khoản"}</button>
     <p class="hint">Gửi tên đăng nhập + mật khẩu cho người dùng; họ có thể tự đổi mật khẩu sau khi đăng nhập.</p>
   </form>` : ""}
@@ -71,9 +74,9 @@ export function renderAdmin() {
       const [label, cls] = STATUS[u.status] || [u.status, ""];
       const me = u.id === store.user.uid;
       return `<div class="urow">
-        <div class="grow"><div class="pname">${esc(u.displayName)} ${u.role === "admin" ? `<span class="tag">${icon("shield")} Admin</span>` : ""} ${me ? `<span class="tag muted">bạn</span>` : ""}</div>
+        <div class="grow"><div class="pname">${esc(u.displayName)} ${u.role === "admin" || u.role === "mod" ? `<span class="tag ${u.role === "mod" ? "mod" : ""}">${icon("shield")} ${ROLES[u.role]}</span>` : ""} ${me ? `<span class="tag muted">bạn</span>` : ""}</div>
           <div class="small muted">@${esc(u.username)} · <span class="st ${cls}">${label}</span></div></div>
-        ${me ? "" : `<button class="icon-btn" data-umenu="${u.id}" aria-label="Thao tác">${icon("more")}</button>`}
+        ${me || !admin ? "" : `<button class="icon-btn" data-umenu="${u.id}" aria-label="Thao tác">${icon("more")}</button>`}
       </div>`;
     }).join("")}
   </div>
@@ -116,7 +119,7 @@ export function bindAdmin(el) {
     if (await confirmBox("Từ chối yêu cầu đăng ký này?", "Từ chối", true))
       run(() => b.update("users", x.dataset.reject, { status: "rejected", reviewedBy: store.user.uid }), "Đã từ chối");
   }));
-  el.querySelector("#toggleCreate").addEventListener("click", () => { showCreate = !showCreate; rerender({ fresh: true }); });
+  el.querySelector("#toggleCreate")?.addEventListener("click", () => { showCreate = !showCreate; rerender({ fresh: true }); });
 
   const cf = el.querySelector("#createForm");
   cf?.addEventListener("submit", async (e) => {
@@ -158,18 +161,24 @@ function userMenu(uid) {
   wrap.className = "modal-wrap";
   wrap.innerHTML = `<div class="modal sheet">
     <h3>${esc(u.displayName)} <span class="muted small">@${esc(u.username)}</span></h3>
-    ${u.status === "approved" ? `<button class="btn block" data-a="role">${u.role === "admin" ? icon("arrowDown") + " Hạ xuống Thành viên" : icon("shield") + " Cấp quyền Admin"}</button>` : ""}
+    ${u.status === "approved" ? `<p class="small muted" style="margin:0 0 6px">Vai trò hiện tại: <b>${ROLES[u.role] || ROLES.user}</b></p>
+    ${["admin", "mod", "user"].filter((r) => r !== (u.role || "user")).map((r) => `<button class="btn block" data-a="role" data-role="${r}">${icon(r === "user" ? "arrowDown" : "shield")} Đặt làm ${ROLES[r]}</button>`).join("")}` : ""}
     ${u.status === "approved" ? `<button class="btn block" data-a="disable">${icon("lock")} Khóa tài khoản</button>` : `<button class="btn block" data-a="enable">${icon("checkCircle")} ${u.status === "disabled" ? "Mở khóa" : "Duyệt"}</button>`}
     <button class="btn danger block" data-a="delete">${icon("trash")} Xóa hồ sơ</button>
     <button class="btn ghost block" data-a="close">Đóng</button>
   </div>`;
   document.body.appendChild(wrap);
   wrap.addEventListener("click", async (e) => {
-    const a = e.target.closest("[data-a]")?.dataset.a;
+    const btn = e.target.closest("[data-a]");
+    const a = btn?.dataset.a;
     if (!a && e.target !== wrap) return;
     wrap.remove();
     try {
-      if (a === "role") { await b.update("users", uid, { role: u.role === "admin" ? "user" : "admin" }); toast("Đã đổi quyền"); }
+      if (a === "role") {
+        const role = btn.dataset.role;
+        if (!(await confirmBox(`Đặt @${u.username} làm ${ROLES[role]}?`, "Đồng ý"))) return;
+        await b.update("users", uid, { role }); toast(`Đã đặt làm ${ROLES[role]}`);
+      }
       else if (a === "disable") { await b.update("users", uid, { status: "disabled" }); toast("Đã khóa"); }
       else if (a === "enable") { await b.update("users", uid, { status: "approved" }); toast("Đã kích hoạt"); }
       else if (a === "delete") {

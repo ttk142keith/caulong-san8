@@ -1,6 +1,6 @@
 import { DEMO_MODE } from "../config.js";
 import { icon, medal } from "../icons.js";
-import { store, isAdmin, isMine, matchStatus, playersById } from "../store.js";
+import { store, isStaff, isMine, matchStatus, playersById, ROLES } from "../store.js";
 import { esc, toast, promptBox, pwField, fmtDate } from "../util.js";
 import { renderAdmin, bindAdmin } from "./admin.js";
 import { matchCard } from "./common.js";
@@ -12,20 +12,20 @@ function mySubmissions() {
   if (!list.length) return "";
   const map = playersById();
   return `<h2 class="h">Trận bạn đã gửi</h2>
-  <p class="hint">Chưa tính vào bảng xếp hạng cho tới khi admin duyệt. Chạm ${icon("pencil")} để sửa, gửi lại hoặc rút lại.</p>
+  <p class="hint">Chưa tính vào bảng xếp hạng cho tới khi được duyệt. Chạm ${icon("pencil")} để sửa, gửi lại hoặc rút lại.</p>
   <div class="stack-s">${list.map((m) => `<div class="small muted">${fmtDate(m.date, true)}</div>${matchCard(m, map)}`).join("")}</div>`;
 }
 
 export function render() {
   const p = store.profile || {};
   return `
-  ${isAdmin() ? renderAdmin() : mySubmissions()}
+  ${isStaff() ? renderAdmin() : mySubmissions()}
   <h2 class="h">Tài khoản</h2>
   <div class="card hero">
     <div class="avatar lg">${esc((p.displayName || "?").slice(0, 1).toUpperCase())}</div>
     <div class="grow">
       <div class="pname">${esc(p.displayName || "")}</div>
-      <div class="small muted">@${esc(p.username || "")} · ${p.role === "admin" ? "Quản trị viên" : "Thành viên"}</div>
+      <div class="small muted">@${esc(p.username || "")} · ${ROLES[p.role] || "Thành viên"}</div>
     </div>
     <button class="icon-btn" id="editName" aria-label="Đổi tên hiển thị">${icon("pencil")}</button>
   </div>
@@ -42,7 +42,7 @@ export function render() {
 }
 
 export function bind(el) {
-  if (isAdmin()) bindAdmin(el);
+  if (isStaff()) bindAdmin(el);
   el.querySelector("#logout").addEventListener("click", () => store.backend.logout());
   el.querySelector("#resetDemo")?.addEventListener("click", () => { store.backend.resetDemo(); toast("Đã khôi phục dữ liệu demo"); });
   el.querySelector("#editName").addEventListener("click", async () => {

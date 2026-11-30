@@ -17,6 +17,7 @@ function seed() {
     s.users[uid] = { username, displayName, role, status, createdAt: now, _pw: password };
   };
   mk("admin", "admin123", "Quản trị", "admin", "approved");
+  mk("qtv", "qtv123", "Quản trị viên", "mod", "approved");
   mk("demo", "demo123", "Người xem", "user", "approved");
   mk("khach", "khach123", "Khách mới", "user", "pending");
   const byName = {};
