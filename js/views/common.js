@@ -14,20 +14,26 @@ export function matchCard(m, map, highlightPid = null, { edit = true } = {}) {
   const st = matchStatus(m);
   const team = (side) => sideIds(m, side).map((pid) =>
     `<span class="${pid === highlightPid ? "me" : ""}">${esc(pname(pid, map))}</span>`).join(" · ");
-  const multi = (m.sets || []).filter((s) => s.a !== "" && s.b !== "").length > 1;
-  const setsTxt = multi ? (m.sets || []).filter((s) => s.a !== "" && s.b !== "").map((s) => `${s.a}-${s.b}`).join(", ") : "";
-  const big = multi ? [r.setsA, r.setsB] : [r.ptsA, r.ptsB];
+  const played = (m.sets || []).filter((s) => s.a !== "" && s.b !== "");
+  const scoreRow = (a, b, w, cls = "") =>
+    `<div class="score ${cls}"><b class="${w === "A" ? "win" : ""}">${a}</b><span>–</span><b class="${w === "B" ? "win" : ""}">${b}</b></div>`;
+  // Đấu nhiều set: mỗi set một dòng tỷ số (tô đậm bên thắng set); 1 set: hiện tỷ số điểm
+  const scoreHtml = played.length > 1
+    ? `<div class="sets">${played.map((s) => {
+        const a = Number(s.a) || 0, b = Number(s.b) || 0;
+        return scoreRow(a, b, a > b ? "A" : b > a ? "B" : null, "set");
+      }).join("")}</div>`
+    : scoreRow(r.ptsA, r.ptsB, r.winner);
   return `
   <div class="match ${st !== "approved" ? "st-" + st : ""}">
     <div class="mhead">
       <span class="rbadge">V${m.round || "?"}</span>
       ${st === "pending" ? `<span class="tag warn">${icon("clock")} Chờ duyệt</span>` : st === "rejected" ? `<span class="tag bad">${icon("ban")} Bị từ chối</span>` : ""}
-      ${multi ? `<span class="small muted">${setsTxt}</span>` : ""}
       ${edit && canEditMatch(m) ? `<a class="icon-btn" href="#/edit/${m.id}" aria-label="Sửa trận">${icon("pencil")}</a>` : ""}
     </div>
     <div class="mbody">
       <div class="team ${r.winner === "A" ? "win" : ""}">${team("A")}</div>
-      <div class="score"><b class="${r.winner === "A" ? "win" : ""}">${big[0]}</b><span>–</span><b class="${r.winner === "B" ? "win" : ""}">${big[1]}</b></div>
+      ${scoreHtml}
       <div class="team right ${r.winner === "B" ? "win" : ""}">${team("B")}</div>
     </div>
     ${m.note ? `<div class="note">${icon("scale")} ${esc(m.note)}</div>` : ""}

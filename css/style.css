@@ -217,6 +217,11 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
 .score b { font-weight: 600; color: var(--muted); }
 .score b.win { color: var(--brand); font-weight: 800; }
 .score span { color: var(--muted); font-size: 16px; }
+/* Nhiều set: mỗi set một dòng, căn thẳng cột dấu gạch */
+.sets { display: grid; grid-template-columns: auto auto auto; align-items: center; column-gap: 6px; row-gap: 1px; line-height: 1.25; }
+.score.set { display: contents; font-size: 18px; }
+.score.set b:first-child { text-align: right; }
+.score.set span { font-size: 14px; }
 .note { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 .saved { background: var(--brand-2); border-radius: var(--r); padding: 10px; margin-bottom: 10px; }
 .saved .small { margin-bottom: 6px; }
