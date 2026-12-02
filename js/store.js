@@ -1,5 +1,6 @@
 import { viCompare } from "./util.js";
 import { scoringFrom, DEFAULT_SCORING } from "./stats.js";
+import { DEFAULT_LEVEL } from "./draw.js";
 
 export const store = {
   backend: null,
@@ -9,6 +10,9 @@ export const store = {
   matches: [],
   users: [],
   settings: { minMatches: 5, ...DEFAULT_SCORING },
+  session: null,     // sessions/{ngày hôm nay}: người có mặt + hàng chờ trận đã bốc
+  sessionDay: "",
+  levels: {},        // staff/levels: trình độ VĐV — dùng khi bốc cặp; chỉ Admin / Quản trị viên thấy và chỉnh trên giao diện
   loaded: { players: false, matches: false }
 };
 
@@ -29,6 +33,9 @@ export function pname(pid, map = playersById()) {
 }
 // Cách tính điểm xếp hạng hiện tại (admin chỉnh trong Quản trị → Cài đặt)
 export const scoring = () => scoringFrom(store.settings);
+
+// Trình độ VĐV (1 Yếu … 4 Rất mạnh); chưa đặt = Trung bình
+export const levelOf = (pid) => Number(store.levels?.[pid]) || DEFAULT_LEVEL;
 
 export const sortedPlayers = (onlyActive = false) =>
   store.players.filter((p) => !onlyActive || p.active !== false).sort((a, b) => viCompare(a.name, b.name));

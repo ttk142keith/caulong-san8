@@ -7,7 +7,7 @@ rules_version = '2';
 //   'admin' : cao nhất — toàn quyền, kể cả tạo / khóa / xóa tài khoản và đổi vai trò.
 //   'mod'   : Quản trị viên do admin ủy quyền — duyệt tỷ số, duyệt / từ chối đăng ký,
 //             sửa / xóa trận, quản lý VĐV, cài đặt & dữ liệu. KHÔNG tạo / xóa / khóa tài khoản, không đổi vai trò.
-//   'user'  : Thành viên — xem, gửi trận chờ duyệt.
+//   'user'  : Thành viên — xem, gửi trận chờ duyệt, điểm danh và bốc thăm buổi đấu.
 service cloud.firestore {
   match /databases/{db}/documents {
 
@@ -138,6 +138,32 @@ service cloud.firestore {
     match /settings/{id} {
       allow read: if approved();
       allow write: if isStaff();
+    }
+
+    // ----- Trình độ VĐV (dùng để chia đội khi bốc cặp) -----
+    // Mọi thành viên đã duyệt đọc được (máy bấm bốc cần trình độ để chia đội cân bằng);
+    // app chỉ hiện trình độ cho Admin / Quản trị viên. Chỉ ban quản trị được chỉnh.
+    match /staff/{id} {
+      allow read: if approved();
+      allow write: if isStaff();
+    }
+
+    // ----- Buổi thi đấu: điểm danh + hàng chờ trận đã bốc -----
+    // Mỗi ngày một tài liệu, mã = ngày 'YYYY-MM-DD'.
+    //   present : danh sách VĐV có mặt;  offsets : số trận bù cho người đến muộn
+    //   queue   : các trận đã bốc, theo thứ tự đấu
+    // Mọi thành viên đã duyệt: điểm danh, bốc cặp, đổi thứ tự, bỏ trận khỏi hàng chờ.
+    // Chỉ ban quản trị xóa cả buổi.
+    function validSession(d, day) {
+      return d.date == day
+        && d.present is list && d.present.size() <= 40
+        && d.offsets is map
+        && d.queue is list && d.queue.size() <= 30;
+    }
+    match /sessions/{day} {
+      allow read: if approved();
+      allow create, update: if approved() && validSession(request.resource.data, day);
+      allow delete: if isStaff();
     }
   }
 }

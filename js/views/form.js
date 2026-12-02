@@ -42,6 +42,15 @@ const getSlot = (s) => draft[s[0]][+s[1]];
 const setSlot = (s, v) => { draft[s[0]][+s[1]] = v; };
 const nextEmpty = () => SLOTS.find((s) => !getSlot(s)) || null;
 
+// Mở màn nhập trận với 2 đội đã bốc sẵn (từ khung "Bốc cặp hôm nay")
+export function startFromDraw({ a, b, date }) {
+  draft = blank({ date });
+  draft.a = [a[0] || null, a[1] || null];
+  draft.b = [b[0] || null, b[1] || null];
+  draft.active = null;
+  lastSavedId = null;
+}
+
 export function enter(r) {
   if (r.name === "edit") {
     const m = store.matches.find((x) => x.id === r.param);
@@ -204,7 +213,8 @@ export function render(r) {
 const backHash = (m) => (isStaff() && m && matchStatus(m) !== "approved" ? "#/admin" : "#/matches");
 
 export function bind(el, r) {
-  if (!draft) return;
+  // Đang tải (spinner) hoặc đang hiện thông báo "không tìm thấy / không sửa được" thì chưa có form để gắn
+  if (!draft || !el.querySelector("#swapBtn")) return;
   const editing = r.name === "edit";
   const refresh = () => rerender({ fresh: true });
 

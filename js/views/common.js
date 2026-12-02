@@ -1,12 +1,31 @@
-import { store, pname, canEditMatch, matchStatus, isStaff, reviewFields } from "../store.js";
+import { store, pname, canEditMatch, matchStatus, isStaff, reviewFields, scoring } from "../store.js";
 import { icon, medal } from "../icons.js";
-import { matchResult, sideIds } from "../stats.js";
+import { matchResult, sideIds, matchPoints } from "../stats.js";
 import { esc, toast, promptBox } from "../util.js";
 
 // Tên người gửi trận; ban quản trị thấy thêm @tên đăng nhập thật (tên hiển thị có thể tự đổi)
 export function senderLabel(m) {
   const u = isStaff() ? store.users.find((x) => x.id === m.createdBy) : null;
   return `${esc(m.createdByName || "?")}${u ? ` <span class="muted">@${esc(u.username)}</span>` : ""}`;
+}
+
+// Dải giải thích điểm cộng ở cuối thẻ trận: "Thắng 3 + cách 9 điểm thưởng 1 = +4 · Thua +1"
+// Trận chờ duyệt hiện "Tạm tính"; trận bị từ chối không hiện (không được tính điểm).
+export function pointsStrip(m, r = matchResult(m), st = matchStatus(m)) {
+  if (!r.winner || st === "rejected") return "";
+  const cfg = scoring();
+  const win = matchPoints(m, r.winner, cfg, r);
+  const loss = matchPoints(m, r.winner === "A" ? "B" : "A", cfg, r);
+  const nSets = Math.max(1, r.setsA + r.setsB);
+  const gap = Math.round((Math.abs(r.ptsA - r.ptsB) / nSets) * 10) / 10;
+  const gapTxt = nSets > 1 ? `cách TB ${String(gap).replace(".", ",")} điểm/set` : `cách ${gap} điểm`;
+  const why = win.bonus
+    ? `Thắng ${cfg.ptsWin} + ${gapTxt} thưởng ${win.bonus}`
+    : `Thắng ${cfg.ptsWin}, ${gapTxt}, không thưởng`;
+  return `<div class="pts-strip ${st === "pending" ? "tmp" : ""}" title="Điểm tích lũy mỗi VĐV nhận được trong trận">
+    <span>${icon("trophy")} ${st === "pending" ? "Tạm tính: " : ""}${why} <span class="eq">= <b class="up">+${win.points}</b></span></span>
+    <span>Thua <b>+${loss.points}</b></span>
+  </div>`;
 }
 
 export function matchCard(m, map, highlightPid = null, { edit = true } = {}) {
@@ -37,6 +56,7 @@ export function matchCard(m, map, highlightPid = null, { edit = true } = {}) {
       <div class="team right ${r.winner === "B" ? "win" : ""}">${team("B")}</div>
     </div>
     ${m.note ? `<div class="note">${icon("scale")} ${esc(m.note)}</div>` : ""}
+    ${pointsStrip(m, r, st)}
     ${st !== "approved" ? `<div class="note">${icon("user")} Gửi bởi ${senderLabel(m)}</div>` : ""}
     ${st === "rejected" && m.reviewNote ? `<div class="note bad">${icon("x")} Lý do từ chối: ${esc(m.reviewNote)}</div>` : ""}
   </div>`;

@@ -1,4 +1,5 @@
-import { store, playersById, pname, pendingMatches, matchStatus, isAdmin, ROLES, scoring } from "../store.js";
+import { store, playersById, pname, pendingMatches, matchStatus, isAdmin, ROLES, scoring, levelOf, sortedPlayers } from "../store.js";
+import { LEVELS } from "../draw.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, matchOrder, DEFAULT_SCORING } from "../stats.js";
 import { esc, fmtDate, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
@@ -102,6 +103,15 @@ export function renderAdmin() {
     <button class="btn">Lưu cài đặt</button>
   </form>
 
+  <h3 class="h3">${icon("sliders")} Trình độ VĐV</h3>
+  <p class="hint">Dùng để chia đội cân bằng khi bốc cặp (mạnh nhất + yếu nhất gặp 2 người ở giữa). Chỉ Admin và Quản trị viên thấy mục này. VĐV mới mặc định <b>Trung bình</b>.</p>
+  <div class="card flush" id="levelList">
+    ${sortedPlayers(true).map((p) => `<div class="lvrow"><span class="pname">${esc(p.name)}</span>
+      <select class="select" data-level="${p.id}" aria-label="Trình độ ${esc(p.name)}">
+        ${LEVELS.map((l) => `<option value="${l.v}" ${levelOf(p.id) === l.v ? "selected" : ""}>${l.label}</option>`).join("")}
+      </select></div>`).join("") || `<p class="pad muted">Chưa có VĐV.</p>`}
+  </div>
+
   <h3 class="h3">${icon("database")} Dữ liệu</h3>
   <div class="card stack-s">
     <button class="btn block" id="importExcel">${icon("sheet")} Nhập ${SEED_MATCHES.length} trận từ file Excel cũ</button>
@@ -162,10 +172,17 @@ export function bindAdmin(el) {
     run(() => b.set("settings", "app", data), "Đã lưu cài đặt");
   });
 
+  el.querySelectorAll("[data-level]").forEach((s) => s.addEventListener("change", () => {
+    const pid = s.dataset.level;
+    const lv = LEVELS.find((l) => l.v === Number(s.value));
+    run(() => b.set("staff", "levels", { [pid]: lv.v }), `${pname(pid)}: ${lv.label}`);
+  }));
+
   el.querySelector("#importExcel").addEventListener("click", importExcel);
   el.querySelector("#expCsv").addEventListener("click", exportCsv);
   el.querySelector("#expJson").addEventListener("click", () => {
-    const data = { exportedAt: new Date().toISOString(), players: store.players, matches: store.matches, settings: store.settings };
+    const { id, _pending, ...levels } = store.levels || {};
+    const data = { exportedAt: new Date().toISOString(), players: store.players, matches: store.matches, settings: store.settings, levels };
     download(`caulong-san8-${todayISO()}.json`, JSON.stringify(data, null, 1), "application/json");
   });
   el.querySelector("#impJson").addEventListener("change", (e) => restoreJson(e.target.files?.[0]));
@@ -262,5 +279,6 @@ async function restoreJson(file) {
     ...data.players.map((p) => ({ type: "set", col: "players", id: p.id, data: strip(p) })),
     ...data.matches.map((m) => ({ type: "set", col: "matches", id: m.id, data: { ...strip(m), status: matchStatus(m), createdBy: m.createdBy || store.user.uid } }))
   ];
+  if (data.levels && typeof data.levels === "object") ops.push({ type: "set", col: "staff", id: "levels", data: data.levels });
   try { await store.backend.batch(ops); toast("Đã khôi phục dữ liệu"); } catch (e) { toast(store.backend.errorText(e), "err"); }
 }

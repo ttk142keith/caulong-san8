@@ -4,7 +4,8 @@ import { playerTable, dayRankings, goldBoard } from "../stats.js";
 import { esc, pct, signed, dec, fmtDate, fmtMonth, viCompare } from "../util.js";
 import { render as rerender } from "../app.js";
 
-let scope = null;           // all | m:YYYY-MM | d:YYYY-MM-DD; null = mặc định tháng gần nhất
+let scope = null;           // phạm vi người xem tự chọn: all | m:YYYY-MM | d:YYYY-MM-DD; null = chưa chọn
+let active = "all";         // phạm vi đang hiển thị (mặc định: tháng gần nhất có trận đã duyệt)
 let sortKey = "rank";
 let sortDir = 1;            // 1 = mặc định (tốt nhất trước)
 let page = 0;               // trang hiện tại của bảng xếp hạng
@@ -20,25 +21,28 @@ export function setScope(s) { scope = s; sortKey = "rank"; sortDir = 1; page = 0
 // Chỉ trận ĐÃ DUYỆT mới được tính vào bảng xếp hạng
 function scoped() {
   const all = countedMatches();
-  if (scope.startsWith("m:")) return all.filter((m) => m.date?.startsWith(scope.slice(2)));
-  if (scope.startsWith("d:")) return all.filter((m) => m.date === scope.slice(2));
+  if (active.startsWith("m:")) return all.filter((m) => m.date?.startsWith(active.slice(2)));
+  if (active.startsWith("d:")) return all.filter((m) => m.date === active.slice(2));
   return all;
 }
 
-// Mặc định xem tháng gần nhất có trận đã duyệt; phạm vi đang chọn không còn dữ liệu thì cũng quay về tháng gần nhất
+// Chưa tự chọn thì xem tháng gần nhất có trận đã duyệt. Tính lại mỗi lần vẽ (không "chốt" mặc định),
+// vì lần vẽ đầu dữ liệu có thể chưa về đủ (Firestore trả bộ nhớ đệm trước).
+// Phạm vi đã chọn mà không còn trận nào thì cũng quay về tháng gần nhất.
 function ensureScope() {
   const dates = [...new Set(countedMatches().map((m) => m.date).filter(Boolean))].sort().reverse();
   const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
   const valid = scope === "all" || (scope && (dates.includes(scope.slice(2)) || months.includes(scope.slice(2))));
-  if (!valid) scope = months.length ? "m:" + months[0] : "all";
+  if (scope && !valid && dates.length) scope = null;
+  active = valid ? scope : months.length ? "m:" + months[0] : "all";
 }
 
 function scopeOptions() {
   const dates = [...new Set(countedMatches().map((m) => m.date))].sort().reverse();
   const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
   return `<option value="all">Tất cả thời gian</option>
-    <optgroup label="Theo tháng">${months.map((m) => `<option value="m:${m}" ${scope === "m:" + m ? "selected" : ""}>${fmtMonth(m)}</option>`).join("")}</optgroup>
-    <optgroup label="Theo buổi">${dates.map((d) => `<option value="d:${d}" ${scope === "d:" + d ? "selected" : ""}>${fmtDate(d, true)}</option>`).join("")}</optgroup>`;
+    <optgroup label="Theo tháng">${months.map((m) => `<option value="m:${m}" ${active === "m:" + m ? "selected" : ""}>${fmtMonth(m)}</option>`).join("")}</optgroup>
+    <optgroup label="Theo buổi">${dates.map((d) => `<option value="d:${d}" ${active === "d:" + d ? "selected" : ""}>${fmtDate(d, true)}</option>`).join("")}</optgroup>`;
 }
 
 function sortRows(rows, map) {
@@ -56,7 +60,7 @@ export function render() {
   if (!store.loaded.matches) return `<div class="center-screen"><div class="spinner"></div></div>`;
   ensureScope();
   const map = playersById();
-  const isDay = scope.startsWith("d:");
+  const isDay = active.startsWith("d:");
   const min = isDay ? 0 : Number(store.settings.minMatches) || 0;
   const cfg = scoring();
   const ms = scoped();

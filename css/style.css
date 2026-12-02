@@ -230,6 +230,15 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
 .score.set b:first-child { text-align: right; }
 .score.set span { font-size: 14px; }
 .note { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+/* Dải điểm cộng cuối thẻ trận */
+.pts-strip { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.pts-strip > span:first-child { flex: 1 1 auto; min-width: 0; }
+.pts-strip > span:last-child, .pts-strip .eq { flex: none; white-space: nowrap; }
+.pts-strip b { font-weight: 800; color: var(--text); }
+.pts-strip b.up { color: var(--brand); }
+.pts-strip .i { width: 14px; height: 14px; vertical-align: -2px; color: var(--brand); }
+.pts-strip.tmp { font-style: italic; }
 .saved { background: var(--brand-2); border-radius: var(--r); padding: 10px; margin-bottom: 10px; }
 .saved .small { margin-bottom: 6px; }
 .saved a { color: var(--brand); text-decoration: underline; }
@@ -438,3 +447,55 @@ i.today { display: inline-block; width: 7px; height: 7px; border-radius: 50%; ba
 @media (max-width: 520px) { .prow .sep { display: none; } .prow .pts { display: block; }
   .pstats { gap: 6px; } .pstats > div { min-width: 36px; } .pstats b { font-size: 15px; } .pstats .main b { font-size: 18px; }
   .wl-full { display: none; } .wl-short { display: inline; } }
+
+/* ---------- Bốc cặp hôm nay ---------- */
+.session { margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.session .shead { display: flex; align-items: center; gap: 10px; }
+.session .stitle { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.session .stitle .i { width: 17px; height: 17px; color: var(--brand); }
+.session .hint { margin: 0 2px; }
+.pchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pchip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px 4px 10px; border-radius: 99px; background: var(--brand-2); color: var(--text); font-size: 13px; font-weight: 600; }
+.pchip b { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--surface); color: var(--brand); font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; }
+.pchip small { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-right: 2px; }
+.qlist { display: flex; flex-direction: column; gap: 8px; }
+.qitem { border: 1px dashed var(--line); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); }
+.qitem.next { border-style: solid; border-color: color-mix(in srgb, var(--brand) 55%, var(--line)); background: color-mix(in srgb, var(--brand-2) 45%, var(--surface)); }
+.qhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px; }
+.qno { font-size: 11.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.qitem.next .qno { color: var(--brand); }
+.qtools { display: flex; gap: 4px; }
+.qtools .icon-btn { margin-left: 0; height: 30px; min-width: 32px; }
+.qtools .icon-btn .i { width: 15px; height: 15px; }
+.qteams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; font-size: 14.5px; font-weight: 700; }
+.qteams span { overflow-wrap: anywhere; }
+.qteams .r { text-align: right; }
+.qteams i { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
+.qinfo { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.qinfo.bad { color: var(--neg); display: flex; gap: 5px; align-items: flex-start; }
+.qinfo .i { width: 13px; height: 13px; margin-top: 2px; }
+.session code { font-size: 12px; }
+/* Trình độ VĐV (ban quản trị) */
+.lvrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.lvrow:first-child { border-top: 0; }
+.lvrow .pname { flex: 1; min-width: 0; }
+.lvrow .select { margin: 0; width: auto; min-width: 130px; min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+.tag.lv { background: color-mix(in srgb, var(--a) 14%, transparent); color: var(--a); }
+
+/* ---------- Nút tài khoản (góc trên bên phải) + menu ---------- */
+.top-right { display: flex; align-items: center; gap: 8px; flex: none; }
+.acct { position: relative; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.acct .i { width: 20px; height: 20px; }
+.acct.on { border-color: var(--brand); color: var(--brand); background: var(--brand-2); }
+.acct .badge { top: -5px; left: auto; right: -7px; }
+.menu-wrap { position: fixed; inset: 0; z-index: 90; }
+.acct-menu { position: absolute; top: calc(env(safe-area-inset-top) + 58px); right: 12px; width: min(300px, calc(100vw - 24px));
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); padding: 6px; animation: fade .12s; }
+.acct-head { display: flex; gap: 10px; align-items: center; padding: 8px 10px 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.acct-head .pname { font-weight: 700; }
+.acct-menu [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 10px; border: 0; border-radius: 10px;
+  background: none; color: var(--text); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.acct-menu [role="menuitem"]:hover, .acct-menu [role="menuitem"]:focus-visible { background: var(--surface-2); outline: none; }
+.acct-menu [role="menuitem"] .i { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.acct-menu [role="menuitem"] span { flex: 1; }
+.acct-menu .badge { position: static; }

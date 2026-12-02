@@ -55,6 +55,7 @@ export function render() {
 }
 
 export function bind(el) {
+  if (!el.querySelector("#daySel")) return; // đang tải (spinner) — chưa có gì để gắn
   el.querySelector("#daySel").addEventListener("change", (e) => { day = e.target.value; rerender({ fresh: true }); });
   el.querySelector("#plSel").addEventListener("change", (e) => { player = e.target.value; rerender({ fresh: true }); });
   el.querySelectorAll("[data-st]").forEach((b) => b.addEventListener("click", () => { status = b.dataset.st; rerender({ fresh: true }); }));

@@ -16,10 +16,14 @@ function mySubmissions() {
   <div class="stack-s">${list.map((m) => `<div class="small muted">${fmtDate(m.date, true)}</div>${matchCard(m, map)}`).join("")}</div>`;
 }
 
-export function render() {
+// #/admin: trang Quản trị (chỉ ban quản trị). #/me: trang Tài khoản (mở từ nút người ở góc trên bên phải).
+const adminPage = (r) => r?.name === "admin" && isStaff();
+
+export function render(r) {
+  if (adminPage(r)) return renderAdmin();
   const p = store.profile || {};
   return `
-  ${isStaff() ? renderAdmin() : mySubmissions()}
+  ${mySubmissions()}
   <h2 class="h">Tài khoản</h2>
   <div class="card hero">
     <div class="avatar lg">${esc((p.displayName || "?").slice(0, 1).toUpperCase())}</div>
@@ -41,8 +45,8 @@ export function render() {
   <p class="hint center">Quên mật khẩu? Liên hệ admin để được cấp lại tài khoản.</p>`;
 }
 
-export function bind(el) {
-  if (isStaff()) bindAdmin(el);
+export function bind(el, r) {
+  if (adminPage(r)) return bindAdmin(el);
   el.querySelector("#logout").addEventListener("click", () => store.backend.logout());
   el.querySelector("#resetDemo")?.addEventListener("click", () => { store.backend.resetDemo(); toast("Đã khôi phục dữ liệu demo"); });
   el.querySelector("#editName").addEventListener("click", async () => {

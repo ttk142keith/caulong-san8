@@ -25,6 +25,16 @@ Xếp hạng (từ 12/2026): cộng dồn **điểm tích lũy** của mọi tr�
 - Admin chỉnh các mức điểm ở **Quản trị → Cài đặt** (lưu ở `settings/app`: `ptsWin`, `ptsLoss`, `bonus1At`, `bonus1`, `bonus2At`, `bonus2`). *Số trận tối thiểu* nay chỉ dùng để xét danh hiệu "Cây Vợt Gỗ".
 - Tóm tắt dạng ảnh: `huong-dan/tieu-chi-xep-hang.png`. Cách cũ (trước 12/2026): đủ số trận tối thiểu → tỉ lệ thắng → hiệu số.
 
+### Bốc cặp thi đấu (tab **Bốc thăm** ở thanh dưới)
+
+- **Điểm danh** (mọi thành viên): chọn những người có mặt; người đến muộn / về sớm thì điểm danh lại. Thêm VĐV mới ngay tại đây, trình độ mặc định *Trung bình*.
+- **Bốc trận** (mọi thành viên): *Bốc trận tiếp* (1 trận) hoặc *Bốc cả lượt* (đủ để mọi người được vào sân, 8 người = 2 trận). Mỗi trận trong hàng chờ có nút đưa lên / xuống (tự đổi thứ tự đấu), bốc lại, bỏ.
+- **Nút người ở góc trên bên phải**: menu Quản trị (ban quản trị, kèm số việc cần duyệt), Tài khoản / đổi mật khẩu / trận đã gửi, Đăng xuất.
+- **Nhập tỷ số**: mở màn Nhập trận với 2 đội điền sẵn; lưu xong trận tự rời hàng chờ.
+- Cách bốc: người ít trận nhất trong buổi vào sân trước (chênh nhau tối đa 1 trận) → vừa đấu trận trước thì được nghỉ nếu còn người chờ → trộn người, không để đúng 4 người cứ đánh lại với nhau → chia đội có tổng trình độ chênh ít nhất (mạnh nhất + yếu nhất gặp 2 người ở giữa), tránh lặp cặp đồng đội. Người đến muộn được tính bù số trận bằng người ít trận nhất đang có mặt.
+- **Trình độ** (Rất mạnh / Mạnh / Trung bình / Yếu): chỉ Admin và Quản trị viên thấy và chỉnh trên giao diện, ở **nút người (góc trên bên phải) → Quản trị → Trình độ VĐV** hoặc trang VĐV → nút ⋯. Lưu ở `staff/levels`; máy của thành viên vẫn tải về để bốc chia đội cân bằng (không hiện ra), nên người rành kỹ thuật có thể xem được dữ liệu thô.
+- Dữ liệu buổi lưu ở `sessions/{YYYY-MM-DD}`. **Cần dán lại `firestore.rules` mới vào Firebase Console** (Firestore → Rules → Publish) thì tính năng này mới chạy trên bản thật.
+
 ---
 
 ## 1. Thử ngay (chế độ DEMO)

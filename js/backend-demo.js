@@ -120,15 +120,16 @@ export const backend = {
     listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
   },
   newId() { return rid(); },
-  async add(col, data) { const id = rid(); state[col][id] = { ...data, createdAt: Date.now() }; emit(); return id; },
-  async set(col, id, data) { state[col][id] = { ...(state[col][id] || {}), ...data }; emit(); },
+  async add(col, data) { const id = rid(); (state[col] ??= {})[id] = { ...data, createdAt: Date.now() }; emit(); return id; },
+  async set(col, id, data) { const c = (state[col] ??= {}); c[id] = { ...(c[id] || {}), ...data }; emit(); },
   async update(col, id, patch) {
-    if (!state[col][id]) throw err("nf", "Không tìm thấy dữ liệu");
+    if (!state[col]?.[id]) throw err("nf", "Không tìm thấy dữ liệu");
     state[col][id] = { ...state[col][id], ...patch, updatedAt: Date.now() }; emit();
   },
-  async remove(col, id) { delete state[col][id]; emit(); },
+  async remove(col, id) { if (state[col]) delete state[col][id]; emit(); },
   async batch(ops) {
     for (const op of ops) {
+      state[op.col] ??= {};
       if (op.type === "set") state[op.col][op.id] = { ...op.data, createdAt: Date.now() };
       else if (op.type === "update") state[op.col][op.id] = { ...state[op.col][op.id], ...op.data, updatedAt: Date.now() };
       else delete state[op.col][op.id];
