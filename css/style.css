@@ -192,6 +192,13 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
 .pname { font-weight: 700; }
 .pmain .pname { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pnum { text-align: right; flex: none; }
+/* Ba ô số có nhãn ở bảng xếp hạng: Điểm | % Thắng | Hiệu số */
+.pstats { display: flex; align-items: flex-end; gap: 12px; flex: none; text-align: center; }
+.pstats > div { min-width: 42px; }
+.pstats b { display: block; font-size: 16px; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.pstats .main b { font-size: 20px; }
+.pstats span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.wl-short { display: none; }
 .form { display: inline-flex; gap: 3px; margin-top: 3px; vertical-align: middle; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot.w { background: var(--pos); } .dot.l { background: var(--neg); opacity: .75; }
@@ -428,4 +435,6 @@ i.today { display: inline-block; width: 7px; height: 7px; border-radius: 50%; ba
 .h .tag { font-size: 12px; vertical-align: middle; margin-left: 4px; }
 
 /* Màn hình hẹp: phần Cộng/Trừ xuống dòng gọn gàng, không để dấu | treo cuối dòng */
-@media (max-width: 520px) { .prow .sep { display: none; } .prow .pts { display: block; } }
+@media (max-width: 520px) { .prow .sep { display: none; } .prow .pts { display: block; }
+  .pstats { gap: 6px; } .pstats > div { min-width: 36px; } .pstats b { font-size: 15px; } .pstats .main b { font-size: 18px; }
+  .wl-full { display: none; } .wl-short { display: inline; } }

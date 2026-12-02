@@ -97,12 +97,13 @@ export function render() {
       ${r.rank <= 3 ? `<div class="rk m">${medal(r.rank, 26)}</div>` : `<div class="rk">${r.rank}</div>`}
       <div class="pmain">
         <div class="pname">${esc(pname(r.pid, map))} ${r.title ? `<span class="tag ${r.tk}">${r.title}</span>` : ""}</div>
-        <div class="small muted"><span class="nw">${r.played} trận</span> | <span class="nw">${r.won} thắng - ${r.lost} thua</span><span class="sep"> | </span><span class="nw pts">TB ${dec(r.ppm)} điểm/trận</span></div>
+        <div class="small muted"><span class="nw">${r.played} trận</span> | <span class="nw"><span class="wl-full">${r.won} thắng - ${r.lost} thua</span><span class="wl-short">${r.won}T - ${r.lost}B</span></span><span class="sep"> | </span><span class="nw pts">TB ${dec(r.ppm)} điểm/trận</span></div>
         <div class="form">${formDots(r.form)}</div>
       </div>
-      <div class="pnum">
-        <div class="big">${r.points}<span class="unit">đ</span></div>
-        <div class="small muted">${pct(r.rate)} · <span class="${r.diff > 0 ? "pos" : r.diff < 0 ? "neg" : ""}">${signed(r.diff)}</span></div>
+      <div class="pstats">
+        <div class="main"><b>${r.points}</b><span>Điểm</span></div>
+        <div><b>${pct(r.rate)}</b><span>Thắng</span></div>
+        <div><b class="${r.diff > 0 ? "pos" : r.diff < 0 ? "neg" : ""}">${signed(r.diff)}</b><span>Hiệu số</span></div>
       </div>
     </a>`;
 
