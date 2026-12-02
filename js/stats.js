@@ -12,17 +12,48 @@ export function matchResult(m) {
   return { setsA, setsB, ptsA, ptsB, winner };
 }
 
-export const sideIds = (m, side) => (side === "A" ? m.a : m.b).filter(Boolean);
+// ----- Điểm xếp hạng (điểm tích lũy) -----
+// Thắng: ptsWin (đã gồm điểm tham gia) + thưởng cách biệt; thua: ptsLoss, không bị trừ.
+// Thưởng cách biệt chỉ cho đội thắng: cách biệt từ bonus1At → +bonus1, từ bonus2At → +bonus2.
+// Trận nhiều set: cách biệt tính trung bình mỗi set (tổng hiệu số ÷ số set). Trận chấp vẫn được thưởng.
+export const DEFAULT_SCORING = { ptsWin: 3, ptsLoss: 1, bonus1At: 5, bonus1: 1, bonus2At: 10, bonus2: 2 };
 
-// Thứ tự xếp hạng: đủ số trận tối thiểu > Tỉ lệ thắng > Hiệu số > Số trận thắng
-export function rankCompare(x, y) {
-  return (y.qualified - x.qualified) || (y.rate - x.rate) || (y.diff - x.diff) || (y.won - x.won) || (y.played - x.played);
+export function scoringFrom(settings = {}) {
+  const c = {};
+  for (const [k, d] of Object.entries(DEFAULT_SCORING)) {
+    const v = Number(settings[k]);
+    c[k] = Number.isFinite(v) && v >= 0 ? v : d;
+  }
+  return c;
 }
 
-export function playerTable(matches, minMatches = 0) {
+export function marginBonus(margin, cfg = DEFAULT_SCORING) {
+  if (margin >= cfg.bonus2At) return cfg.bonus2;
+  if (margin >= cfg.bonus1At) return cfg.bonus1;
+  return 0;
+}
+
+// Điểm mỗi người bên `side` nhận được trong trận m: { points, bonus }
+export function matchPoints(m, side, cfg = DEFAULT_SCORING, r = matchResult(m)) {
+  if (!r.winner) return { points: 0, bonus: 0 };
+  if (r.winner !== side) return { points: cfg.ptsLoss, bonus: 0 };
+  const sets = Math.max(1, r.setsA + r.setsB);
+  const bonus = marginBonus(Math.abs(r.ptsA - r.ptsB) / sets, cfg);
+  return { points: cfg.ptsWin + bonus, bonus };
+}
+
+export const sideIds = (m, side) => (side === "A" ? m.a : m.b).filter(Boolean);
+
+// Thứ tự xếp hạng: Tổng điểm tích lũy > Tỉ lệ thắng > Hiệu số > Số trận thắng
+export function rankCompare(x, y) {
+  return (y.points - x.points) || (y.rate - x.rate) || (y.diff - x.diff) || (y.won - x.won) || (y.played - x.played);
+}
+
+// minMatches: số trận tối thiểu để được xét danh hiệu "Cây Vợt Gỗ" (không ảnh hưởng thứ hạng)
+export function playerTable(matches, minMatches = 0, cfg = DEFAULT_SCORING) {
   const map = new Map();
   const row = (pid) => {
-    if (!map.has(pid)) map.set(pid, { pid, played: 0, won: 0, lost: 0, setsW: 0, setsL: 0, pf: 0, pa: 0, days: new Set(), form: [] });
+    if (!map.has(pid)) map.set(pid, { pid, played: 0, won: 0, lost: 0, setsW: 0, setsL: 0, pf: 0, pa: 0, points: 0, bonus: 0, days: new Set(), form: [] });
     return map.get(pid);
   };
   const sorted = [...matches].sort(matchOrder);
@@ -31,9 +62,11 @@ export function playerTable(matches, minMatches = 0) {
     for (const side of ["A", "B"]) {
       const mine = side === "A" ? r.ptsA : r.ptsB, theirs = side === "A" ? r.ptsB : r.ptsA;
       const sw = side === "A" ? r.setsA : r.setsB, sl = side === "A" ? r.setsB : r.setsA;
+      const mp = matchPoints(m, side, cfg, r);
       for (const pid of sideIds(m, side)) {
         const p = row(pid);
         p.played++; p.pf += mine; p.pa += theirs; p.setsW += sw; p.setsL += sl; p.days.add(m.date);
+        p.points += mp.points; p.bonus += mp.bonus;
         if (r.winner === side) { p.won++; p.form.push("W"); }
         else if (r.winner) { p.lost++; p.form.push("L"); }
       }
@@ -41,18 +74,18 @@ export function playerTable(matches, minMatches = 0) {
   }
   const rows = [...map.values()].map((p) => ({
     ...p, days: p.days.size, rate: p.played ? p.won / p.played : 0, diff: p.pf - p.pa,
-    qualified: p.played >= minMatches ? 1 : 0, form: p.form.slice(-5)
+    ppm: p.played ? p.points / p.played : 0, form: p.form.slice(-5)
   }));
   rows.sort(rankCompare);
   rows.forEach((r, i) => (r.rank = i + 1));
-  const q = rows.filter((r) => r.qualified);
+  const eligible = rows.filter((r) => r.played >= minMatches);
+  const wood = rows.length >= 4 && eligible.length ? eligible[eligible.length - 1] : null;
   rows.forEach((r) => {
     r.title = "";
-    if (!r.qualified) return;
     if (r.rank === 1) { r.title = "Vua Sân"; r.tk = "gold"; }
     else if (r.rank === 2) { r.title = "Á Quân"; r.tk = "silver"; }
     else if (r.rank === 3) { r.title = "Hạng Ba"; r.tk = "bronze"; }
-    else if (q.length >= 4 && r === q[q.length - 1]) { r.title = "Cây Vợt Gỗ"; r.tk = "wood"; }
+    else if (r === wood) { r.title = "Cây Vợt Gỗ"; r.tk = "wood"; }
   });
   return rows;
 }
@@ -69,10 +102,10 @@ export function groupByDate(matches) {
 }
 
 // Xếp hạng từng buổi + Top 1/2/3
-export function dayRankings(matches) {
+export function dayRankings(matches, cfg = DEFAULT_SCORING) {
   const out = [];
   for (const [date, ms] of groupByDate(matches)) {
-    const rows = playerTable(ms, 0);
+    const rows = playerTable(ms, 0, cfg);
     out.push({ date, matches: ms.length, players: rows.length, rows, top: rows.slice(0, 3).map((r) => r.pid) });
   }
   out.sort((a, b) => b.date.localeCompare(a.date));
@@ -80,9 +113,9 @@ export function dayRankings(matches) {
 }
 
 // Bảng vàng: số lần đạt Top 1/2/3 buổi
-export function goldBoard(matches) {
+export function goldBoard(matches, cfg = DEFAULT_SCORING) {
   const map = new Map();
-  for (const d of dayRankings(matches)) {
+  for (const d of dayRankings(matches, cfg)) {
     d.rows.forEach((r, i) => {
       if (!map.has(r.pid)) map.set(r.pid, { pid: r.pid, days: 0, top1: 0, top2: 0, top3: 0 });
       const g = map.get(r.pid);

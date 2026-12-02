@@ -1,4 +1,5 @@
 import { viCompare } from "./util.js";
+import { scoringFrom, DEFAULT_SCORING } from "./stats.js";
 
 export const store = {
   backend: null,
@@ -7,7 +8,7 @@ export const store = {
   players: [],
   matches: [],
   users: [],
-  settings: { minMatches: 5 },
+  settings: { minMatches: 5, ...DEFAULT_SCORING },
   loaded: { players: false, matches: false }
 };
 
@@ -26,6 +27,9 @@ export function playersById() {
 export function pname(pid, map = playersById()) {
   return map.get(pid)?.name || "(đã xóa)";
 }
+// Cách tính điểm xếp hạng hiện tại (admin chỉnh trong Quản trị → Cài đặt)
+export const scoring = () => scoringFrom(store.settings);
+
 export const sortedPlayers = (onlyActive = false) =>
   store.players.filter((p) => !onlyActive || p.active !== false).sort((a, b) => viCompare(a.name, b.name));
 

@@ -10,7 +10,7 @@ const authListeners = new Set();
 const rid = () => Math.random().toString(36).slice(2, 12);
 
 function seed() {
-  const s = { users: {}, players: {}, matches: {}, settings: { app: { id: "app", minMatches: 5 } } };
+  const s = { users: {}, players: {}, matches: {}, settings: { app: { id: "app", minMatches: 5, ptsWin: 3, ptsLoss: 1, bonus1At: 5, bonus1: 1, bonus2At: 10, bonus2: 2 } } };
   const now = Date.now();
   const mk = (username, password, displayName, role, status) => {
     const uid = "u_" + username;

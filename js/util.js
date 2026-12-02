@@ -21,6 +21,8 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 
 export const pct = (x) => Math.round((x || 0) * 100) + "%";
 export const signed = (n) => (n > 0 ? "+" + n : String(n));
+// Số thập phân kiểu Việt Nam: 2.8235 -> "2,82"
+export const dec = (x, d = 2) => (Number(x) || 0).toFixed(d).replace(".", ",");
 
 const WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 export function fmtDate(iso, withWeekday = false) {

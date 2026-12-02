@@ -264,6 +264,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
 .hero { display: flex; align-items: center; gap: 12px; }
 .hero .h { margin: 0; }
 .back { display: inline-block; margin: 2px 0 10px; color: var(--brand); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.unit { font-size: .62em; font-weight: 600; color: var(--muted); margin-left: 1px; }
 .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 4px; text-align: center; }
 .kpi b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }

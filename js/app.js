@@ -2,6 +2,7 @@ import { APP, DEMO_MODE } from "./config.js";
 import { icon, medal } from "./icons.js";
 import { store, isStaff, isMine, matchStatus, pendingMatches } from "./store.js";
 import { esc, toast } from "./util.js";
+import { DEFAULT_SCORING } from "./stats.js";
 import * as authView from "./views/auth.js";
 import * as rankView from "./views/rank.js";
 import * as matchesView from "./views/matches.js";
@@ -104,7 +105,7 @@ function startData() {
   const ok = () => { retries = 0; };
   unsubs.push(b.watchCol("players", (x) => { ok(); store.players = x; store.loaded.players = true; render(); }, dataErr));
   unsubs.push(b.watchCol("matches", (x) => { ok(); store.matches = x; store.loaded.matches = true; render(); }, dataErr));
-  unsubs.push(b.watchDoc("settings", "app", (x) => { store.settings = { minMatches: 5, ...(x || {}) }; render(); }, dataErr));
+  unsubs.push(b.watchDoc("settings", "app", (x) => { store.settings = { minMatches: 5, ...DEFAULT_SCORING, ...(x || {}) }; render(); }, dataErr));
   if (isStaff()) unsubs.push(b.watchCol("users", (x) => { store.users = x; render(); }, dataErr));
 }
 

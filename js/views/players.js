@@ -1,7 +1,7 @@
-import { store, playersById, pname, isStaff, countedMatches } from "../store.js";
+import { store, playersById, pname, isStaff, countedMatches, scoring } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { playerTable, relations, matchOrder, dayRankings } from "../stats.js";
-import { esc, pct, signed, fold, toast, confirmBox, promptBox, viCompare } from "../util.js";
+import { esc, pct, signed, dec, fold, toast, confirmBox, promptBox, viCompare } from "../util.js";
 import { render as rerender, go } from "../app.js";
 import { matchCard } from "./common.js";
 
@@ -61,10 +61,11 @@ function detail(pid) {
   const map = playersById();
   const counted = countedMatches(); // chỉ trận đã duyệt
   const mine = counted.filter((m) => m.a?.includes(pid) || m.b?.includes(pid)).sort(matchOrder);
-  const s = playerTable(mine, 0).find((x) => x.pid === pid) || { played: 0, won: 0, lost: 0, pf: 0, pa: 0, diff: 0, rate: 0, setsW: 0, setsL: 0, days: 0, form: [] };
-  const overall = playerTable(counted, Number(store.settings.minMatches) || 0).find((x) => x.pid === pid);
+  const cfg = scoring();
+  const s = playerTable(mine, 0, cfg).find((x) => x.pid === pid) || { played: 0, won: 0, lost: 0, pf: 0, pa: 0, diff: 0, rate: 0, setsW: 0, setsL: 0, points: 0, bonus: 0, ppm: 0, days: 0, form: [] };
+  const overall = playerTable(counted, Number(store.settings.minMatches) || 0, cfg).find((x) => x.pid === pid);
   const rel = relations(mine, pid);
-  const dayTops = dayRankings(counted).reduce((acc, d) => { const i = d.top.indexOf(pid); if (i >= 0) acc[i]++; return acc; }, [0, 0, 0]);
+  const dayTops = dayRankings(counted, cfg).reduce((acc, d) => { const i = d.top.indexOf(pid); if (i >= 0) acc[i]++; return acc; }, [0, 0, 0]);
   // chuỗi thắng/thua hiện tại
   let streak = 0, kind = "";
   const fullForm = [];
@@ -91,19 +92,22 @@ function detail(pid) {
     <div class="avatar lg">${esc(p.name.slice(0, 1).toUpperCase())}</div>
     <div class="grow">
       <h2 class="h">${esc(p.name)} ${p.active === false ? `<span class="tag muted">ẩn</span>` : ""}</h2>
-      <div class="muted small">${overall?.qualified ? `Hạng ${overall.rank} tổng` : "Chưa đủ trận để xếp hạng"}${overall?.title ? ` · <span class="tag ${overall.tk}">${overall.title}</span>` : ""}</div>
+      <div class="muted small">${overall ? `Hạng ${overall.rank} tổng · ${overall.points} điểm` : "Chưa có trận nào được tính"}${overall?.title ? ` · <span class="tag ${overall.tk}">${overall.title}</span>` : ""}</div>
       ${streak > 1 ? `<div class="small ${kind === "W" ? "pos" : "neg"}">${kind === "W" ? icon("flame") + " Chuỗi thắng" : icon("trendDown") + " Chuỗi thua"} ${streak} trận</div>` : ""}
     </div>
     ${isStaff() ? `<button class="icon-btn" id="pMenu" aria-label="Quản lý VĐV">${icon("more")}</button>` : ""}
   </div>
   <div class="grid4">
+    <div class="kpi"><b>${s.points}</b><span>Điểm</span></div>
     <div class="kpi"><b>${s.played}</b><span>Trận</span></div>
     <div class="kpi"><b>${pct(s.rate)}</b><span>Thắng</span></div>
     <div class="kpi"><b class="${s.diff >= 0 ? "pos" : "neg"}">${signed(s.diff)}</b><span>Hiệu số</span></div>
-    <div class="kpi"><b>${s.days}</b><span>Buổi</span></div>
   </div>
   <div class="card small kv">
     <div><span>Thắng – Thua</span><b>${s.won} – ${s.lost}</b></div>
+    <div><span>Điểm TB/trận</span><b>${dec(s.ppm)}</b></div>
+    <div><span>Điểm thưởng cách biệt</span><b>${s.bonus}</b></div>
+    <div><span>Số buổi</span><b>${s.days}</b></div>
     <div><span>Điểm cộng / trừ</span><b>${s.pf} / ${s.pa}</b></div>
     <div><span>Set thắng / thua</span><b>${s.setsW} / ${s.setsL}</b></div>
     <div><span>Số lần Top buổi</span><b class="medals">${dayTops.map((n, i) => `<span class="dtop">${medal(i + 1, 16)} ${n}</span>`).join("")}</b></div>

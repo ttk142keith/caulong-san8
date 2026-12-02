@@ -1,6 +1,6 @@
-import { store, playersById, pname, pendingMatches, matchStatus, isAdmin, ROLES } from "../store.js";
+import { store, playersById, pname, pendingMatches, matchStatus, isAdmin, ROLES, scoring } from "../store.js";
 import { icon, medal } from "../icons.js";
-import { matchResult, matchOrder } from "../stats.js";
+import { matchResult, matchOrder, DEFAULT_SCORING } from "../stats.js";
 import { esc, fmtDate, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
 import { render as rerender } from "../app.js";
 import { SEED_MATCHES } from "../seed-data.js";
@@ -37,7 +37,11 @@ const STATUS = { approved: ["Hoạt động", "ok"], pending: ["Chờ duyệt", 
 let showCreate = false;
 let busy = false;
 
+const numField = (name, label, value) => `<label class="field"><span>${label}</span>
+  <input name="${name}" type="number" inputmode="numeric" min="0" max="50" value="${value}"></label>`;
+
 export function renderAdmin() {
+  const cfg = scoring();
   const pending = store.users.filter((u) => u.status === "pending").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const RANK = { admin: 0, mod: 1, user: 2 };
   const admin = isAdmin();
@@ -83,7 +87,17 @@ export function renderAdmin() {
 
   <h3 class="h3">${icon("sliders")} Cài đặt</h3>
   <form class="card stack-s" id="settingsForm">
-    <label class="field"><span>Số trận tối thiểu để được xếp hạng tổng / tháng</span>
+    <p class="small muted">Điểm xếp hạng mỗi trận (bảng tổng, tháng và từng buổi)</p>
+    <div class="grid2">
+      ${numField("ptsWin", "Điểm khi thắng", cfg.ptsWin)}
+      ${numField("ptsLoss", "Điểm khi thua", cfg.ptsLoss)}
+      ${numField("bonus1At", "Thưởng 1: cách biệt từ", cfg.bonus1At)}
+      ${numField("bonus1", "Điểm thưởng 1", cfg.bonus1)}
+      ${numField("bonus2At", "Thưởng 2: cách biệt từ", cfg.bonus2At)}
+      ${numField("bonus2", "Điểm thưởng 2", cfg.bonus2)}
+    </div>
+    <p class="hint">Thắng đã gồm điểm tham gia. Thưởng cách biệt chỉ cho đội thắng; trận 3 set lấy cách biệt trung bình mỗi set. Xếp hạng: Tổng điểm → % thắng → Hiệu số → Số trận thắng.</p>
+    <label class="field"><span>Số trận tối thiểu để xét danh hiệu "Cây Vợt Gỗ"</span>
       <input name="minMatches" type="number" inputmode="numeric" min="0" max="100" value="${Number(store.settings.minMatches) || 0}"></label>
     <button class="btn">Lưu cài đặt</button>
   </form>
@@ -140,8 +154,12 @@ export function bindAdmin(el) {
   const sf = el.querySelector("#settingsForm");
   sf.addEventListener("submit", (e) => {
     e.preventDefault();
-    const v = Math.max(0, Math.min(100, parseInt(sf.minMatches.value, 10) || 0));
-    run(() => b.set("settings", "app", { minMatches: v }), "Đã lưu cài đặt");
+    const int = (name, max) => Math.max(0, Math.min(max, parseInt(sf[name].value, 10) || 0));
+    const data = { minMatches: int("minMatches", 100) };
+    for (const k of Object.keys(DEFAULT_SCORING)) data[k] = int(k, 50);
+    if (data.ptsWin <= data.ptsLoss) return toast("Điểm khi thắng phải lớn hơn điểm khi thua", "err");
+    if (data.bonus2At <= data.bonus1At) return toast("Mức cách biệt của thưởng 2 phải lớn hơn thưởng 1", "err");
+    run(() => b.set("settings", "app", data), "Đã lưu cài đặt");
   });
 
   el.querySelector("#importExcel").addEventListener("click", importExcel);

@@ -2,16 +2,28 @@
 
 Web app ghi điểm, xếp hạng và thống kê cầu lông theo từng buổi. Tối ưu cho điện thoại.
 
-- **Xếp hạng**: tổng / theo tháng / theo buổi, sắp xếp theo % thắng, số thắng, hiệu số, số trận, điểm ghi, tên. Bục Top 3, Bảng vàng (số lần Top 1/2/3 buổi), tổng hợp từng buổi.
+- **Xếp hạng**: tổng / theo tháng / theo buổi theo **điểm tích lũy**, sắp xếp theo điểm, điểm TB/trận, % thắng, số thắng, hiệu số, số trận, điểm ghi, tên. Bục Top 3, Bảng vàng (số lần Top 1/2/3 buổi), tổng hợp từng buổi.
 - **Nhập trận**: chạm chọn VĐV (đánh đôi hoặc đơn), trận 1 set hoặc 3 set (thắng 2), tự tính đội thắng, ghi chú luật chấp. Số VĐV mỗi buổi tùy ý, thêm VĐV mới ngay trên sân.
 - **VĐV**: thống kê cá nhân, phong độ, chuỗi thắng/thua, đánh cặp với ai thắng nhiều, đối đầu, lịch sử.
 - **Phân quyền**:
   - *Thành viên*: xem, sắp xếp, **gửi trận để admin duyệt**; tự sửa / gửi lại / rút lại trận của mình khi trận chưa được duyệt.
-  - *Admin*: **duyệt / sửa rồi duyệt / từ chối (kèm lý do)** trận thành viên gửi, sửa/xóa mọi trận, quản lý VĐV (đổi tên, ẩn, gộp trùng tên), duyệt/từ chối đăng ký, tạo sẵn tài khoản, khóa tài khoản, cài số trận tối thiểu, nhập dữ liệu Excel, sao lưu/khôi phục.
+  - *Admin*: **duyệt / sửa rồi duyệt / từ chối (kèm lý do)** trận thành viên gửi, sửa/xóa mọi trận, quản lý VĐV (đổi tên, ẩn, gộp trùng tên), duyệt/từ chối đăng ký, tạo sẵn tài khoản, khóa tài khoản, chỉnh cách tính điểm xếp hạng, nhập dữ liệu Excel, sao lưu/khôi phục.
 - **Đăng ký → chờ admin duyệt** mới vào được.
 - **Duyệt trận**: trận thành viên nhập ở trạng thái *Chờ duyệt*, **chưa** tính vào xếp hạng / thống kê. Admin vào **Quản trị → Trận chờ duyệt** để Duyệt, Sửa (chỉnh tỷ số, người chơi rồi Duyệt) hoặc Từ chối (người gửi thấy lý do, sửa và gửi lại được). Trận đã duyệt thì chỉ admin sửa/xóa. Trận admin tự nhập được duyệt luôn. Luật `firestore.rules` chặn ở máy chủ nên thành viên không thể tự đặt trận thành "đã duyệt".
 
-Xếp hạng: VĐV đủ *số trận tối thiểu* (mặc định 5, admin đổi được) → **Tỉ lệ thắng** → **Hiệu số điểm**. Trận 3 set: thắng/thua tính theo số set, điểm ghi/mất cộng dồn mọi set. Xếp hạng theo buổi không áp dụng số trận tối thiểu.
+Xếp hạng (từ 12/2026): cộng dồn **điểm tích lũy** của mọi trận đã duyệt → **Tỉ lệ thắng** → **Hiệu số điểm** → **Số trận thắng**. Áp dụng cho bảng tổng, tháng và từng buổi (Top buổi, Bảng vàng).
+
+| Mỗi trận | Điểm (mặc định) |
+|---|---|
+| Thắng (đã gồm điểm tham gia) | 3 |
+| Thua (không bị trừ) | 1 |
+| Đội thắng cách biệt 5–9 điểm | +1 |
+| Đội thắng cách biệt từ 10 điểm | +2 |
+
+- Thưởng cách biệt chỉ cho đội thắng; trận chấp vẫn được thưởng. Trận 3 set: thắng/thua theo số set, cách biệt tính **trung bình mỗi set** (tổng hiệu số ÷ số set).
+- Không giới hạn số trận mỗi buổi, không cần số trận tối thiểu để được xếp hạng. Bảng hiện thêm **Điểm TB/trận**.
+- Admin chỉnh các mức điểm ở **Quản trị → Cài đặt** (lưu ở `settings/app`: `ptsWin`, `ptsLoss`, `bonus1At`, `bonus1`, `bonus2At`, `bonus2`). *Số trận tối thiểu* nay chỉ dùng để xét danh hiệu "Cây Vợt Gỗ".
+- Tóm tắt dạng ảnh: `huong-dan/tieu-chi-xep-hang.png`. Cách cũ (trước 12/2026): đủ số trận tối thiểu → tỉ lệ thắng → hiệu số.
 
 ---
 

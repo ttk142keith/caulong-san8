@@ -1,7 +1,7 @@
-import { store, playersById, pname, isStaff, countedMatches, pendingMatches } from "../store.js";
+import { store, playersById, pname, isStaff, countedMatches, pendingMatches, scoring } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { playerTable, dayRankings, goldBoard } from "../stats.js";
-import { esc, pct, signed, fmtDate, fmtMonth, viCompare } from "../util.js";
+import { esc, pct, signed, dec, fmtDate, fmtMonth, viCompare } from "../util.js";
 import { render as rerender } from "../app.js";
 
 let scope = "all";          // all | m:YYYY-MM | d:YYYY-MM-DD
@@ -12,7 +12,7 @@ let page = 0;               // trang hiện tại của bảng xếp hạng
 const PAGE_SIZE = Number(new URLSearchParams(location.search).get("ps")) || 10;
 
 const SORTS = [
-  ["rank", "Hạng"], ["rate", "% Thắng"], ["won", "Thắng"], ["diff", "Hiệu số"], ["played", "Số trận"], ["pf", "Điểm cộng"], ["name", "Tên"]
+  ["rank", "Điểm"], ["ppm", "TB/trận"], ["rate", "% Thắng"], ["won", "Thắng"], ["diff", "Hiệu số"], ["played", "Số trận"], ["pf", "Điểm cộng"], ["name", "Tên"]
 ];
 
 export function setScope(s) { scope = s; sortKey = "rank"; sortDir = 1; page = 0; }
@@ -50,8 +50,9 @@ export function render() {
   const map = playersById();
   const isDay = scope.startsWith("d:");
   const min = isDay ? 0 : Number(store.settings.minMatches) || 0;
+  const cfg = scoring();
   const ms = scoped();
-  const rows = playerTable(ms, min);
+  const rows = playerTable(ms, min, cfg);
   const days = new Set(ms.map((m) => m.date)).size;
 
   const waiting = pendingMatches().length;
@@ -61,8 +62,7 @@ export function render() {
       <div class="empty card"><p>${waiting ? "Chưa có trận nào được duyệt." : "Chưa có trận đấu nào."}</p><a class="btn primary" href="#/add">${icon("plus")} Nhập trận</a></div>${waitHint}`;
   }
 
-  const qualified = rows.filter((r) => r.qualified);
-  const podium = qualified.slice(0, 3);
+  const podium = rows.slice(0, 3);
   const list = sortRows(rows, map);
 
   const head = `
@@ -82,7 +82,8 @@ export function render() {
         return `<a href="#/player/${r.pid}" class="pod p${i + 1}">
           <div class="medal">${medal(i + 1, i === 0 ? 40 : 32)}</div>
           <div class="pname">${esc(pname(r.pid, map))}</div>
-          <div class="big">${pct(r.rate)}</div>
+          <div class="big">${r.points} <span class="unit">điểm</span></div>
+          <div class="small muted">${pct(r.rate)} thắng</div>
         </a>`;
       }).join("")}
     </div>` : "";
@@ -92,20 +93,19 @@ export function render() {
   </div>`;
 
   const rowHtml = (r) => `
-    <a class="prow ${r.qualified ? "" : "dim"}" href="#/player/${r.pid}">
-      ${r.qualified && r.rank <= 3 ? `<div class="rk m">${medal(r.rank, 26)}</div>` : `<div class="rk">${r.qualified ? r.rank : "–"}</div>`}
+    <a class="prow" href="#/player/${r.pid}">
+      ${r.rank <= 3 ? `<div class="rk m">${medal(r.rank, 26)}</div>` : `<div class="rk">${r.rank}</div>`}
       <div class="pmain">
         <div class="pname">${esc(pname(r.pid, map))} ${r.title ? `<span class="tag ${r.tk}">${r.title}</span>` : ""}</div>
-        <div class="small muted"><span class="nw">${r.played} trận</span> | <span class="nw">${r.won} thắng - ${r.lost} thua</span><span class="sep"> | </span><span class="nw pts">Cộng ${r.pf} / Trừ ${r.pa}</span></div>
+        <div class="small muted"><span class="nw">${r.played} trận</span> | <span class="nw">${r.won} thắng - ${r.lost} thua</span><span class="sep"> | </span><span class="nw pts">TB ${dec(r.ppm)} điểm/trận</span></div>
         <div class="form">${formDots(r.form)}</div>
       </div>
       <div class="pnum">
-        <div class="big">${pct(r.rate)}</div>
-        <div class="small ${r.diff > 0 ? "pos" : r.diff < 0 ? "neg" : "muted"}">${signed(r.diff)}</div>
+        <div class="big">${r.points}<span class="unit">đ</span></div>
+        <div class="small muted">${pct(r.rate)} · <span class="${r.diff > 0 ? "pos" : r.diff < 0 ? "neg" : ""}">${signed(r.diff)}</span></div>
       </div>
     </a>`;
 
-  const unq = rows.length - qualified.length;
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   if (page >= pages) page = pages - 1;
   const from = page * PAGE_SIZE, shown = list.slice(from, from + PAGE_SIZE);
@@ -117,13 +117,12 @@ export function render() {
     <p class="pager-info">VĐV ${from + 1}–${from + shown.length} / ${list.length}</p>` : "";
   const listHtml = `<div class="card flush" id="rankList">${shown.map(rowHtml).join("")}</div>
     ${pager}
-    ${unq && min ? `<p class="hint">Mờ: chưa đủ ${min} trận nên chưa xếp hạng (${unq} VĐV). Admin có thể đổi số trận tối thiểu.</p>` : ""}
-    <p class="hint">Xếp hạng: ${min ? `đủ ${min} trận → ` : ""}Tỉ lệ thắng → Hiệu số. Chấm màu: phong độ 5 trận gần nhất.</p>`;
+    <p class="hint">Xếp hạng: Tổng điểm → % thắng → Hiệu số → Số trận thắng. Mỗi trận: thắng ${cfg.ptsWin} điểm, thua ${cfg.ptsLoss} điểm; đội thắng cách ${cfg.bonus1At}–${cfg.bonus2At - 1} điểm được thêm ${cfg.bonus1}, cách từ ${cfg.bonus2At} điểm được thêm ${cfg.bonus2}. Chấm màu: phong độ 5 trận gần nhất.</p>`;
 
   let extra = "";
   if (!isDay) {
-    const gb = goldBoard(ms).filter((g) => g.top1 || g.top2 || g.top3);
-    const dr = dayRankings(ms);
+    const gb = goldBoard(ms, cfg).filter((g) => g.top1 || g.top2 || g.top3);
+    const dr = dayRankings(ms, cfg);
     extra = `
       ${gb.length ? `<h3 class="h3">${icon("award")} Bảng vàng — số lần Top buổi</h3>
       <div class="card flush">
