@@ -4,7 +4,7 @@ import { playerTable, dayRankings, goldBoard } from "../stats.js";
 import { esc, pct, signed, dec, fmtDate, fmtMonth, viCompare } from "../util.js";
 import { render as rerender } from "../app.js";
 
-let scope = "all";          // all | m:YYYY-MM | d:YYYY-MM-DD
+let scope = null;           // all | m:YYYY-MM | d:YYYY-MM-DD; null = mặc định tháng gần nhất
 let sortKey = "rank";
 let sortDir = 1;            // 1 = mặc định (tốt nhất trước)
 let page = 0;               // trang hiện tại của bảng xếp hạng
@@ -25,10 +25,17 @@ function scoped() {
   return all;
 }
 
+// Mặc định xem tháng gần nhất có trận đã duyệt; phạm vi đang chọn không còn dữ liệu thì cũng quay về tháng gần nhất
+function ensureScope() {
+  const dates = [...new Set(countedMatches().map((m) => m.date).filter(Boolean))].sort().reverse();
+  const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
+  const valid = scope === "all" || (scope && (dates.includes(scope.slice(2)) || months.includes(scope.slice(2))));
+  if (!valid) scope = months.length ? "m:" + months[0] : "all";
+}
+
 function scopeOptions() {
   const dates = [...new Set(countedMatches().map((m) => m.date))].sort().reverse();
   const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
-  if (scope !== "all" && !dates.includes(scope.slice(2)) && !months.includes(scope.slice(2))) scope = "all";
   return `<option value="all">Tất cả thời gian</option>
     <optgroup label="Theo tháng">${months.map((m) => `<option value="m:${m}" ${scope === "m:" + m ? "selected" : ""}>${fmtMonth(m)}</option>`).join("")}</optgroup>
     <optgroup label="Theo buổi">${dates.map((d) => `<option value="d:${d}" ${scope === "d:" + d ? "selected" : ""}>${fmtDate(d, true)}</option>`).join("")}</optgroup>`;
@@ -47,6 +54,7 @@ const formDots = (f) => f.map((x) => `<i class="dot ${x === "W" ? "w" : "l"}"></
 
 export function render() {
   if (!store.loaded.matches) return `<div class="center-screen"><div class="spinner"></div></div>`;
+  ensureScope();
   const map = playersById();
   const isDay = scope.startsWith("d:");
   const min = isDay ? 0 : Number(store.settings.minMatches) || 0;
