@@ -1,3 +1,4 @@
+import { HOME, defaultClub, rolesOf, sportsBackend, switchClub, directory } from "./clubs.js";
 import { APP, DEMO_MODE } from "./config.js";
 import { icon, medal } from "./icons.js";
 import { store, isStaff, isMine, matchStatus, pendingMatches, ROLES } from "./store.js";
@@ -20,6 +21,7 @@ const $app = document.getElementById("app");
 let unsubs = [];
 let profileUnsub = null;
 let phase = "loading"; // loading | auth | status | app
+let base, activeClub, directoryUsers = [], clubs = [], account, clubUnsub, peopleUnsub;
 let lastRoute = "";
 
 function parseRoute() {
@@ -58,7 +60,7 @@ function shell(inner, routeName) {
       <span class="ic">${icon(ic)}</span><span>${label}</span>${extra}</a>`;
   return `
   <header class="top">
-    <div class="brand"><span class="logo">${icon("logo")}</span><span>${esc(APP.name)}</span></div>
+    <div class="brand"><span class="logo">${icon("logo")}</span><span>${esc(activeClub?.name || APP.name)}</span></div>
     <div class="top-right">
       ${DEMO_MODE && !new URLSearchParams(location.search).has("preview") ? `<span class="pill warn" title="Dữ liệu chỉ lưu trên máy này">DEMO</span>` : ""}
       <button class="acct ${routeName === "me" || routeName === "admin" ? "on" : ""}" id="acctBtn" aria-haspopup="menu"
@@ -80,6 +82,7 @@ export function render(opts = {}) {
   if (phase === "auth") { $app.innerHTML = authView.renderAuth(); authView.bindAuth($app); return; }
   if (phase === "status") { $app.innerHTML = authView.renderStatus(); authView.bindStatus($app); return; }
 
+  if (phase === "directory") { directory($app, base, account, clubs, directoryUsers, activeClub); return; }
   if (store.sessionDay && store.sessionDay !== todayISO()) watchSession();
   const r = parseRoute();
   const view = routes[r.name];
@@ -107,6 +110,8 @@ function accountMenu() {
   wrap.innerHTML = `<div class="acct-menu" role="menu" aria-label="Tài khoản">
     <div class="acct-head"><div class="avatar">${esc((p.displayName || "?").slice(0, 1).toUpperCase())}</div>
       <div class="grow"><div class="pname">${esc(p.displayName || "")}</div><div class="small muted">@${esc(p.username || "")} · ${ROLES[p.role] || "Thành viên"}</div></div></div>
+    ${(account.role === "admin" || clubs.length > 1) ? `<button role="menuitem" data-club-home>${icon("users")}<span>${account.role === "admin" ? "Quản trị toàn hệ thống" : "Chọn server khác"}</span></button>` : ""}
+    ${staff ? `<button role="menuitem" data-members>${icon("users")}<span>Thành viên server</span></button>` : ""}
     ${staff ? `<a role="menuitem" href="#/admin">${icon("shield")}<span>Quản trị</span>${n ? `<b class="badge">${n}</b>` : ""}</a>` : ""}
     <a role="menuitem" href="#/me">${icon("user")}<span>${staff ? "Tài khoản, đổi mật khẩu" : "Tài khoản, trận đã gửi"}</span>${!staff && n ? `<b class="badge">${n}</b>` : ""}</a>
     <button type="button" role="menuitem" data-logout>${icon("logout")}<span>Đăng xuất</span></button>
@@ -114,6 +119,8 @@ function accountMenu() {
   const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   wrap.addEventListener("click", (e) => {
+    if (e.target.closest("[data-club-home]")) { close(); switchClub("home"); return; }
+    if (e.target.closest("[data-members]")) { close(); switchClub("members-" + activeClub.id); return; }
     if (e.target.closest("[data-logout]")) { close(); store.backend.logout(); return; }
     if (e.target === wrap || e.target.closest("[role=menuitem]")) close();
   });
@@ -153,7 +160,7 @@ function startData() {
   unsubs.push(b.watchCol("players", (x) => { ok(); store.players = x; store.loaded.players = true; render(); }, dataErr));
   unsubs.push(b.watchCol("matches", (x) => { ok(); store.matches = x; store.loaded.matches = true; render(); }, dataErr));
   unsubs.push(b.watchDoc("settings", "app", (x) => { store.settings = { minMatches: 5, ...DEFAULT_SCORING, ...(x || {}) }; render(); }, dataErr));
-  if (isStaff()) unsubs.push(b.watchCol("users", (x) => { store.users = x; render(); }, dataErr));
+  if (account.role === "admin") unsubs.push(b.watchCol("users", (x) => { store.users = x; render(); }, dataErr));
   // Trình độ VĐV: mọi máy đều tải để bốc cặp chia đội cân bằng; chỉ ban quản trị thấy / chỉnh trên giao diện
   store.levels = {};
   unsubs.push(b.watchDoc("staff", "levels", (x) => { store.levels = x || {}; render(); }, softErr));
@@ -163,16 +170,21 @@ function startData() {
 async function boot() {
   render();
   const mod = DEMO_MODE ? await import("./backend-demo.js") : await import("./backend-firebase.js");
-  store.backend = mod.backend;
+  base = store.backend = mod.backend;
   window.addEventListener("hashchange", render);
 
   store.backend.onAuth((user) => {
-    store.user = user;
+    clubUnsub?.(); peopleUnsub?.(); document.querySelector(".menu-wrap")?.remove();
+    directoryUsers = []; clubs = []; activeClub = null; account = null;
+    store.backend = base; store.user = user;
     profileUnsub?.(); profileUnsub = null;
     stopData();
-    if (!user) { store.profile = null; phase = "auth"; render(); return; }
+    if (!user) {
+      const url = new URL(location.href);
+      url.searchParams.delete("server"); history.replaceState(null, "", url);
+      store.profile = null; phase = "auth"; render(); return; }
     phase = "loading"; render();
-    let wasAdmin = null, wasApproved = null;
+    let signature = "", wasApproved = false;
     profileUnsub = store.backend.watchDoc("users", user.uid, async (p) => {
       if (!p) {
         if (store.backend.registering) return; // hồ sơ đang được tạo bởi luồng đăng ký
@@ -182,13 +194,42 @@ async function boot() {
       }
       // Hồ sơ vừa tạo, máy chủ chưa xác nhận -> chờ, tránh bị từ chối quyền khi tải dữ liệu
       if (p._pending && wasApproved !== true) return;
+      account = p;
+      const sig = JSON.stringify([p.status,p.role,p.clubs,p.displayName]);
+      if (signature === sig) return;
+      signature = sig; wasApproved = p.status === "approved";
+      stopData(); clubUnsub?.(); peopleUnsub?.();
+      const admin = p.role === "admin";
+      const roles = rolesOf(p);
       store.profile = p;
-      const approved = p.status === "approved";
-      phase = approved ? "app" : "status";
-      if (approved && (wasApproved !== true || wasAdmin !== isStaff())) startData();
-      if (!approved) stopData();
-      wasAdmin = isStaff(); wasApproved = approved;
-      render();
+      if (!wasApproved) { phase = "status"; render(); return; }
+      phase = "loading"; render();
+      let started = false;
+      const open = rows => {
+        const all = [defaultClub, ...rows.filter(g => g.id !== HOME)];
+        clubs = all.filter(g => admin || roles[g.id]);
+        const requested = new URLSearchParams(location.search).get("server") || "";
+        const members = requested.startsWith("members-");
+        const id = members ? requested.slice(8) : requested;
+        activeClub = clubs.find(g => g.id === id) || (!admin && clubs.length === 1 ? clubs[0] : null);
+        const staff = admin || roles[activeClub?.id] === "mod";
+        if (!activeClub || (members && staff)) {
+          phase = "directory";
+          if (!started && (admin || (activeClub && staff))) peopleUnsub = base.watchCol("users", x => { directoryUsers = x; render(); }, onErr);
+        } else {
+          phase = "app";
+          store.clubId = activeClub.id;
+          store.backend = sportsBackend(base, activeClub.id);
+          store.profile = { ...p, role: admin ? "admin" : staff ? "mod" : "user" };
+          if (!started) {
+            store.players=[]; store.matches=[]; store.users=[]; store.loaded={players:false,matches:false};
+            store.sessionDay=""; store.settings={minMatches:5,...DEFAULT_SCORING}; lastRoute="";
+            startData();
+          }
+        }
+        started = true; render();
+      };
+      clubUnsub = base.watchCol("clubs", open, onErr);
     }, onErr);
   });
 }

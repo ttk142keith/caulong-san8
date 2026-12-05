@@ -1,5 +1,14 @@
 # 🏸 Cầu lông Sân 8 Tao Đàn
 
+## Bản nhiều server thi đấu
+
+- Admin tổng đăng nhập để tạo server, chọn quản trị viên và gán một tài khoản vào một hoặc nhiều server. Trong một sân, mở menu tài khoản → **Thành viên server** để duyệt người chơi và quản lý quyền.
+- Người có một server vào thẳng sân. Người có nhiều server được chọn sân và có thể đổi sân từ menu tài khoản.
+- Tài khoản đã duyệt từ trước tiếp tục thuộc Sân 8 Tao Đàn. VĐV, trận, cài đặt và buổi bốc thăm của sân cũ vẫn dùng các collection hiện tại. Dữ liệu sân mới nằm dưới `clubs/{serverId}/…`.
+- Khi triển khai thật, phát hành `firestore.rules` cùng phiên bản website này. Kiểm tra với một tài khoản thành viên và một quản trị viên trước khi mở cho cả sân.
+- Để quay lại phiên bản ngày 05/12/2026, đổi tên thư mục `web` hiện tại, giải nén `web-truoc-ban-nhieu-server-20261205.zip` vào thư mục dự án. Nếu đã triển khai online, cần phát hành lại cả website và bộ rules tương ứng. Bản sao lưu chứa mã website và rules. Dữ liệu Firebase được lưu riêng. Trước khi quay lui sau khi đã tạo thêm sân, rà soát tài khoản đã duyệt vì bản cũ dùng chung quyền truy cập Sân 8 cho mọi tài khoản đã duyệt.
+
+
 Web app ghi điểm, xếp hạng và thống kê cầu lông theo từng buổi. Tối ưu cho điện thoại.
 
 - **Xếp hạng**: tổng / theo tháng / theo buổi theo **điểm tích lũy**, sắp xếp theo điểm, điểm TB/trận, % thắng, số thắng, hiệu số, số trận, điểm ghi, tên. Bục Top 3, Bảng vàng (số lần Top 1/2/3 buổi), tổng hợp từng buổi.

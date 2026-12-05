@@ -7,7 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp
+  collection, doc, onSnapshot, runTransaction, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, APP } from "./config.js";
 
@@ -82,7 +82,7 @@ export const backend = {
     await updatePassword(u, newPw);
   },
   // Admin tạo tài khoản mà không bị đăng xuất: dùng một app Firebase phụ.
-  async adminCreateUser({ username, password, displayName, role }) {
+  async adminCreateUser({ username, password, displayName, role, clubs }) {
     const app2 = initializeApp(firebaseConfig, "creator-" + Date.now());
     try {
       const auth2 = initializeAuth(app2, { persistence: inMemoryPersistence });
@@ -90,7 +90,7 @@ export const backend = {
       await setDoc(doc(db, "users", cred.user.uid), {
         username: username.trim().toLowerCase(),
         displayName: displayName || username,
-        role: role || "user",
+        role: role || "user", clubs,
         status: "approved",
         createdAt: serverTimestamp(),
         createdBy: auth.currentUser?.uid || null
@@ -101,6 +101,22 @@ export const backend = {
     }
   },
 
+  async saveClubRoles(changes, club) {
+    await runTransaction(db, async tx => {
+      const refs = changes.map(c => doc(db,"users",c.uid));
+      const users = await Promise.all(refs.map(ref => tx.get(ref)));
+      if (club) {
+        const ref = doc(db,"clubs",club.id);
+        if ((await tx.get(ref)).exists()) throw Error("Tên server đã có.");
+        tx.set(ref,{name:club.name,place:club.place});
+      }
+      changes.forEach((c,i) => {
+        const u = users[i].data();
+        if (!u || u.role === "admin" || u.status === "disabled") throw Error("Tài khoản đã thay đổi.");
+        tx.update(refs[i],c.patch(u));
+      });
+    });
+  },
   watchDoc(col, id, cb, onErr) {
     return onSnapshot(doc(db, col, id), { includeMetadataChanges: true },
       (s) => cb(s.exists() ? { ...normalize(s), _pending: s.metadata.hasPendingWrites } : null), onErr);

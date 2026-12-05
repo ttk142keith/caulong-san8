@@ -53,7 +53,7 @@ function load() {
 }
 let state = load();
 function save(s = state) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
-function emit() { save(); for (const l of listeners) l(); }
+function emit() { save(); for (const l of [...listeners]) if (listeners.has(l)) l(); }
 // ?as=admin | demo | khach | none : chỉ dùng cho trang xem trước thiết kế
 const AS = new URLSearchParams(location.search).get("as");
 function currentUid() {
@@ -68,6 +68,15 @@ function emitAuth() {
 const err = (code, message) => Object.assign(new Error(message), { code });
 const pub = (col, id) => { const d = state[col]?.[id]; if (!d) return null; const { _pw, ...rest } = d; return { id, ...rest }; };
 const delay = () => new Promise((r) => setTimeout(r, 120));
+
+function patchFields(old, fields) {
+  const result = { ...old };
+  for (const [key,value] of Object.entries(fields)) {
+    if(key.startsWith("clubs.")) result.clubs = { ...result.clubs, [key.slice(6)]:value };
+    else result[key]=value;
+  }
+  return result;
+}
 
 export const backend = {
   mode: "demo",
@@ -103,35 +112,41 @@ export const backend = {
     if (newPw.length < 6) throw err("weak", "Mật khẩu tối thiểu 6 ký tự");
     u._pw = newPw; emit();
   },
-  async adminCreateUser({ username, password, displayName, role }) {
+  async adminCreateUser({ username, password, displayName, role, clubs }) {
     const u = username.trim().toLowerCase();
     if (Object.values(state.users).some((x) => x.username === u)) throw err("dup", "Tên đăng nhập đã có người dùng");
     if (password.length < 6) throw err("weak", "Mật khẩu tối thiểu 6 ký tự");
-    state.users["u_" + rid()] = { username: u, displayName: displayName || u, role: role || "user", status: "approved", createdAt: Date.now(), createdBy: currentUid(), _pw: password };
+    state.users["u_" + rid()] = { username: u, displayName: displayName || u, role: role || "user", clubs, status: "approved", createdAt: Date.now(), createdBy: currentUid(), _pw: password };
     emit();
   },
 
+  async saveClubRoles(changes,club) {
+    if (club && state.clubs?.[club.id]) throw Error("Tên server đã có.");
+    const ops=changes.map(c=>({type:"update",col:"users",id:c.uid,data:c.patch(state.users[c.uid])}));
+    if (club) ops.unshift({type:"set",col:"clubs",id:club.id,data:{name:club.name,place:club.place}});
+    await this.batch(ops);
+  },
   watchDoc(col, id, cb) {
     const f = () => cb(pub(col, id));
-    listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
+    listeners.add(f); const timer = setTimeout(f, 0); return () => { clearTimeout(timer); listeners.delete(f); };
   },
   watchCol(col, cb) {
     const f = () => cb(Object.keys(state[col] || {}).map((id) => pub(col, id)));
-    listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
+    listeners.add(f); const timer = setTimeout(f, 0); return () => { clearTimeout(timer); listeners.delete(f); };
   },
   newId() { return rid(); },
   async add(col, data) { const id = rid(); (state[col] ??= {})[id] = { ...data, createdAt: Date.now() }; emit(); return id; },
   async set(col, id, data) { const c = (state[col] ??= {}); c[id] = { ...(c[id] || {}), ...data }; emit(); },
   async update(col, id, patch) {
     if (!state[col]?.[id]) throw err("nf", "Không tìm thấy dữ liệu");
-    state[col][id] = { ...state[col][id], ...patch, updatedAt: Date.now() }; emit();
+    state[col][id] = { ...patchFields(state[col][id], patch), updatedAt: Date.now() }; emit();
   },
   async remove(col, id) { if (state[col]) delete state[col][id]; emit(); },
   async batch(ops) {
     for (const op of ops) {
       state[op.col] ??= {};
       if (op.type === "set") state[op.col][op.id] = { ...op.data, createdAt: Date.now() };
-      else if (op.type === "update") state[op.col][op.id] = { ...state[op.col][op.id], ...op.data, updatedAt: Date.now() };
+      else if (op.type === "update") state[op.col][op.id] = { ...patchFields(state[op.col][op.id], op.data), updatedAt: Date.now() };
       else delete state[op.col][op.id];
     }
     emit();

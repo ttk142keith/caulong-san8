@@ -16,8 +16,27 @@ service cloud.firestore {
     function me() { return get(myDoc()).data; }
     function approved() { return signedIn() && exists(myDoc()) && me().status == 'approved'; }
     function isAdmin() { return approved() && me().role == 'admin'; }
-    // Ban quản trị = Admin + Quản trị viên
-    function isStaff() { return approved() && me().role in ['admin', 'mod']; }
+    function roles(d) {
+      return d.get('clubs', d.status == 'approved' ? {'taodan': d.role == 'mod' ? 'mod' : 'user'} : {});
+    }
+    function member(g) { return approved() && (isAdmin() || roles(me()).get(g, '') in ['user','mod','manager']); }
+    function manager(g) { return approved() && (isAdmin() || roles(me()).get(g, '') in ['mod','manager']); }
+    function managesAny() { return approved() && (isAdmin() || roles(me()).values().hasAny(['mod','manager'])); }
+    function validGrant() {
+      let next = request.resource.data;
+      let g = next.grantClub;
+      let prior = roles(resource.data);
+      return manager(g) && (g == 'taodan' || exists(/databases/$(db)/documents/clubs/$(g)))
+        && resource.data.role != 'admin' && resource.data.status in ['approved','pending','rejected']
+        && next.status == 'approved' && !(g in prior) && next.clubs[g] == 'user'
+        && next.clubs.diff(prior).affectedKeys().hasOnly([g])
+        && next.diff(resource.data).affectedKeys().hasOnly(['status','clubs','grantClub','updatedAt']);
+    }
+    match /clubs/{g} {
+      allow read: if approved();
+      allow create: if isAdmin() && g != 'taodan' && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 64;
+    }
     function isBootstrap() { return request.auth.token.email == 'admin@san8taodan.app'; }
     function myUsername() { return request.auth.token.email.split('@')[0]; }
     function validRole(d) { return d.role in ['admin', 'mod', 'user']; }
@@ -25,11 +44,12 @@ service cloud.firestore {
     // ----- Tài khoản -----
     match /users/{uid} {
       // Ban quản trị xem được danh sách tài khoản (để duyệt đăng ký)
-      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
+      allow read: if signedIn() && (request.auth.uid == uid || managesAny());
 
       // Tự đăng ký: chỉ được tạo hồ sơ của chính mình ở trạng thái chờ duyệt
       // (riêng tài khoản 'admin' đầu tiên được tự động là admin).
       allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username','displayName','role','status','createdAt'])
         && request.resource.data.username == myUsername()
         && (
           (request.resource.data.role == 'user' && request.resource.data.status == 'pending')
@@ -45,11 +65,7 @@ service cloud.firestore {
           && (request.auth.uid != uid
               || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt'])))
         // Quản trị viên: chỉ duyệt / từ chối yêu cầu đăng ký của Thành viên (không đổi vai trò, không khóa)
-        || (isStaff() && request.auth.uid != uid
-            && resource.data.role == 'user'
-            && resource.data.status in ['pending', 'rejected']
-            && request.resource.data.status in ['approved', 'rejected']
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']))
+        || (signedIn() && request.auth.uid != uid && validGrant())
         // Người dùng: chỉ đổi tên hiển thị của mình
         || (request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt']));
@@ -60,11 +76,18 @@ service cloud.firestore {
 
     // ----- Vận động viên -----
     match /players/{id} {
-      allow read: if approved();
-      allow create: if approved()
+      allow read: if member('taodan');
+      allow create: if member('taodan')
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
-      allow update, delete: if isStaff();
+      allow update, delete: if manager('taodan');
+    }
+    match /clubs/{g}/players/{id} {
+      allow read: if g != 'taodan' && member(g);
+      allow create: if g != 'taodan' && member(g)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
+      allow update, delete: if manager(g);
     }
 
     // ----- Trận đấu -----
@@ -101,12 +124,12 @@ service cloud.firestore {
     }
 
     match /matches/{id} {
-      allow read: if approved();
+      allow read: if member('taodan');
 
       // Ban quản trị: nhập trận (được duyệt luôn), nhập Excel, khôi phục sao lưu.
       // Thành viên: chỉ gửi trận CHỜ DUYỆT, đúng tên mình, thời điểm do máy chủ ghi.
-      allow create: if approved() && validMatch(request.resource.data) && (
-        isStaff()
+      allow create: if member('taodan') && validMatch(request.resource.data) && (
+        manager('taodan')
         || (request.resource.data.status == 'pending'
             && request.resource.data.createdBy == request.auth.uid
             && request.resource.data.createdAt == request.time
@@ -118,8 +141,8 @@ service cloud.firestore {
       // Ban quản trị: sửa mọi trận, duyệt / từ chối.
       // Thành viên: sửa trận của mình khi còn chờ duyệt hoặc bị từ chối; sau khi sửa luôn quay về chờ duyệt.
       // Không được đụng tới người gửi, thời điểm gửi, thông tin duyệt.
-      allow update: if approved() && validMatch(request.resource.data) && (
-        isStaff()
+      allow update: if member('taodan') && validMatch(request.resource.data) && (
+        manager('taodan')
         || (resource.data.createdBy == request.auth.uid
             && statusOf(resource.data) in ['pending', 'rejected']
             && request.resource.data.status == 'pending'
@@ -129,23 +152,64 @@ service cloud.firestore {
       );
 
       // Ban quản trị xóa mọi trận; người gửi rút lại trận của mình khi chưa được duyệt.
-      allow delete: if isStaff()
-        || (approved() && resource.data.createdBy == request.auth.uid
+      allow delete: if manager('taodan')
+        || (member('taodan') && resource.data.createdBy == request.auth.uid
+            && statusOf(resource.data) in ['pending', 'rejected']);
+    }
+    match /clubs/{g}/matches/{id} {
+      allow read: if g != 'taodan' && member(g);
+
+      // Ban quản trị: nhập trận (được duyệt luôn), nhập Excel, khôi phục sao lưu.
+      // Thành viên: chỉ gửi trận CHỜ DUYỆT, đúng tên mình, thời điểm do máy chủ ghi.
+      allow create: if g != 'taodan' && member(g) && validMatch(request.resource.data) && (
+        manager(g)
+        || (request.resource.data.status == 'pending'
+            && request.resource.data.createdBy == request.auth.uid
+            && request.resource.data.createdAt == request.time
+            && myName(request.resource.data.createdByName)
+            && request.resource.data.keys().hasOnly(
+                 ['date', 'round', 'bestOf', 'a', 'b', 'sets', 'note', 'status', 'createdBy', 'createdByName', 'createdAt']))
+      );
+
+      // Ban quản trị: sửa mọi trận, duyệt / từ chối.
+      // Thành viên: sửa trận của mình khi còn chờ duyệt hoặc bị từ chối; sau khi sửa luôn quay về chờ duyệt.
+      // Không được đụng tới người gửi, thời điểm gửi, thông tin duyệt.
+      allow update: if g != 'taodan' && member(g) && validMatch(request.resource.data) && (
+        manager(g)
+        || (resource.data.createdBy == request.auth.uid
+            && statusOf(resource.data) in ['pending', 'rejected']
+            && request.resource.data.status == 'pending'
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+                 ['date', 'round', 'bestOf', 'a', 'b', 'sets', 'note', 'status', 'updatedAt']))
+      );
+
+      // Ban quản trị xóa mọi trận; người gửi rút lại trận của mình khi chưa được duyệt.
+      allow delete: if manager(g)
+        || (member(g) && resource.data.createdBy == request.auth.uid
             && statusOf(resource.data) in ['pending', 'rejected']);
     }
 
     // ----- Cài đặt -----
     match /settings/{id} {
-      allow read: if approved();
-      allow write: if isStaff();
+      allow read: if member('taodan');
+      allow write: if manager('taodan');
+    }
+    match /clubs/{g}/settings/{id} {
+      allow read: if g != 'taodan' && member(g);
+      allow write: if manager(g);
     }
 
     // ----- Trình độ VĐV (dùng để chia đội khi bốc cặp) -----
     // Mọi thành viên đã duyệt đọc được (máy bấm bốc cần trình độ để chia đội cân bằng);
     // app chỉ hiện trình độ cho Admin / Quản trị viên. Chỉ ban quản trị được chỉnh.
     match /staff/{id} {
-      allow read: if approved();
-      allow write: if isStaff();
+      allow read: if member('taodan');
+      allow write: if manager('taodan');
+    }
+    match /clubs/{g}/staff/{id} {
+      allow read: if g != 'taodan' && member(g);
+      allow write: if manager(g);
     }
 
     // ----- Buổi thi đấu: điểm danh + hàng chờ trận đã bốc -----
@@ -161,9 +225,14 @@ service cloud.firestore {
         && d.queue is list && d.queue.size() <= 30;
     }
     match /sessions/{day} {
-      allow read: if approved();
-      allow create, update: if approved() && validSession(request.resource.data, day);
-      allow delete: if isStaff();
+      allow read: if member('taodan');
+      allow create, update: if member('taodan') && validSession(request.resource.data, day);
+      allow delete: if manager('taodan');
+    }
+    match /clubs/{g}/sessions/{day} {
+      allow read: if g != 'taodan' && member(g);
+      allow create, update: if g != 'taodan' && member(g) && validSession(request.resource.data, day);
+      allow delete: if manager(g);
     }
   }
 }
