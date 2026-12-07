@@ -133,6 +133,18 @@ export const backend = {
   async set(col, id, data) { await soft(setDoc(doc(db, col, id), data, { merge: true })); },
   async update(col, id, patch) { await soft(updateDoc(doc(db, col, id), { ...patch, updatedAt: serverTimestamp() })); },
   async remove(col, id) { await soft(deleteDoc(doc(db, col, id))); },
+  // Đọc bản mới nhất trên máy chủ → fn(bản hiện tại | null) trả về dữ liệu mới (null: không ghi) → ghi.
+  // Hai máy ghi cùng lúc: Firestore tự chạy lại fn trên kết quả của máy kia, không mất thay đổi nào.
+  // Cần có mạng; mất mạng thì báo lỗi mã "unavailable" để nơi gọi ghi thẳng bằng set().
+  async transact(col, id, fn) {
+    const ref = doc(db, col, id);
+    return runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const next = fn(snap.exists() ? normalize(snap) : null);
+      if (next) tx.set(ref, next, { merge: true });
+      return next;
+    });
+  },
   // ops: [{type:'set'|'update'|'delete', col, id, data}]
   async batch(ops) {
     for (let i = 0; i < ops.length; i += 400) {

@@ -1,10 +1,9 @@
-import { store, playersById, pname, isStaff, countedMatches, scoring, levelOf } from "../store.js";
-import { LEVELS, levelLabel } from "../draw.js";
+import { store, playersById, pname, isStaff, countedMatches, scoring, skillInfo, saveSkill } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { playerTable, relations, matchOrder, dayRankings } from "../stats.js";
 import { esc, pct, signed, dec, fold, toast, confirmBox, promptBox, viCompare } from "../util.js";
 import { render as rerender, go } from "../app.js";
-import { matchCard } from "./common.js";
+import { matchCard, skillTag, skillText, pickSkill } from "./common.js";
 
 let q = "";
 let showHidden = false;
@@ -94,7 +93,7 @@ function detail(pid) {
     <div class="avatar lg">${esc(p.name.slice(0, 1).toUpperCase())}</div>
     <div class="grow">
       <h2 class="h">${esc(p.name)} ${p.active === false ? `<span class="tag muted">ẩn</span>` : ""}</h2>
-      ${isStaff() ? `<div class="small"><span class="tag lv" title="Chỉ Admin và Quản trị viên thấy">Trình độ: ${levelLabel(levelOf(pid))}</span></div>` : ""}
+      ${isStaff() ? `<div class="small">${skillTag(pid)}</div>` : ""}
       <div class="muted small">${overall ? `Hạng ${overall.rank} tổng · ${overall.points} điểm` : "Chưa có trận nào được tính"}${overall?.title ? ` · <span class="tag ${overall.tk}">${overall.title}</span>` : ""}</div>
       ${streak > 1 ? `<div class="small ${kind === "W" ? "pos" : "neg"}">${kind === "W" ? icon("flame") + " Chuỗi thắng" : icon("trendDown") + " Chuỗi thua"} ${streak} trận</div>` : ""}
     </div>
@@ -135,7 +134,7 @@ function adminMenu(pid) {
   wrap.innerHTML = `<div class="modal sheet">
     <h3>${esc(p.name)}</h3>
     <button class="btn block" data-a="rename">${icon("pencil")} Đổi tên</button>
-    <button class="btn block" data-a="level">${icon("sliders")} Trình độ: ${levelLabel(levelOf(pid))}</button>
+    <button class="btn block" data-a="level">${icon("sliders")} Trình độ: ${skillText(pid)}</button>
     <button class="btn block" data-a="toggle">${p.active === false ? icon("eye") + " Hiện lại" : icon("hide") + " Ẩn khỏi danh sách chọn"}</button>
     <button class="btn block" data-a="merge">${icon("link")} Gộp vào VĐV khác (trùng tên)</button>
     <button class="btn danger block" data-a="delete">${icon("trash")} Xóa VĐV</button>
@@ -156,8 +155,10 @@ function adminMenu(pid) {
           await b.update("players", pid, { name: n }); toast("Đã đổi tên");
         }
       } else if (a === "level") {
-        const v = await pickLevel(p.name, levelOf(pid));
-        if (v && v !== levelOf(pid)) { await b.set("staff", "levels", { [pid]: v }); toast(`${p.name}: ${levelLabel(v)}`); }
+        const s = skillInfo(pid);
+        const v = await pickSkill(p.name, s.v);
+        // Chọn lại đúng điểm đang quy đổi từ thang cũ cũng lưu, để chuyển hẳn sang thang 10
+        if (v && (v !== s.v || s.src !== "new")) { await saveSkill(pid, v); toast(`${p.name}: ${v}/10`); }
       } else if (a === "toggle") {
         await b.update("players", pid, { active: p.active === false }); toast("Đã cập nhật");
       } else if (a === "merge") {
@@ -190,23 +191,6 @@ function pickPlayer(list, title) {
     wrap.addEventListener("click", (e) => {
       const id = e.target.closest("[data-id]")?.dataset.id;
       if (id || e.target === wrap || e.target.closest("[data-cancel]")) { wrap.remove(); resolve(list.find((x) => x.id === id) || null); }
-    });
-    document.body.appendChild(wrap);
-  });
-}
-
-// Chọn trình độ VĐV (chỉ ban quản trị)
-function pickLevel(name, current) {
-  return new Promise((resolve) => {
-    const wrap = document.createElement("div");
-    wrap.className = "modal-wrap";
-    wrap.innerHTML = `<div class="modal sheet"><h3>Trình độ · ${esc(name)}</h3>
-      <p class="small muted">Dùng để chia đội cân bằng khi bốc cặp. Thành viên không thấy thông tin này.</p>
-      <div class="stack-s">${LEVELS.map((l) => `<button class="btn block ${l.v === current ? "primary" : ""}" data-v="${l.v}">${l.label}</button>`).join("")}</div>
-      <button class="btn ghost block" data-cancel style="margin-top:8px">Hủy</button></div>`;
-    wrap.addEventListener("click", (e) => {
-      const v = e.target.closest("[data-v]")?.dataset.v;
-      if (v || e.target === wrap || e.target.closest("[data-cancel]")) { wrap.remove(); resolve(v ? Number(v) : null); }
     });
     document.body.appendChild(wrap);
   });

@@ -1,14 +1,37 @@
 import { rolesOf } from "../clubs.js";
-import { store, playersById, pname, pendingMatches, matchStatus, isAdmin, ROLES, scoring, levelOf, sortedPlayers } from "../store.js";
-import { LEVELS } from "../draw.js";
+import { store, playersById, pname, pendingMatches, matchStatus, isAdmin, ROLES, scoring, skillInfo, sortedPlayers } from "../store.js";
+import { SKILL_GUIDE, DEFAULT_SKILL, OLD_LEVELS } from "../draw.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, matchOrder, DEFAULT_SCORING } from "../stats.js";
 import { esc, fmtDate, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
 import { render as rerender } from "../app.js";
 import { SEED_MATCHES } from "../seed-data.js";
-import { matchCard, approveMatches, rejectMatch } from "./common.js";
+import { matchCard, approveMatches, rejectMatch, skillSelect, bindSkillSelects } from "./common.js";
 
 const MATCH_STATUS = { approved: "Đã duyệt", pending: "Chờ duyệt", rejected: "Từ chối" };
+
+// Trình độ VĐV: điểm 1–10, đánh dấu người chưa phân loại và người đang dùng điểm quy đổi từ thang cũ
+function skillSection() {
+  const list = sortedPlayers(true);
+  const info = new Map(list.map((p) => [p.id, skillInfo(p.id)]));
+  const unrated = list.filter((p) => info.get(p.id).src === "none");
+  const old = list.filter((p) => info.get(p.id).src === "old");
+  const oldScale = Object.values(OLD_LEVELS).map((l) => `${l.label} ${l.skill}`).join(" · ");
+  return `
+  <h3 class="h3">${icon("sliders")} Trình độ VĐV</h3>
+  <p class="hint">Chấm điểm từ 1 đến 10 — ${SKILL_GUIDE}. Khi bốc cặp, app chia 2 đội sao cho <b>điểm trung bình hai đội gần nhau nhất</b>. Người chưa phân loại được tính tạm ${DEFAULT_SKILL} điểm. Chỉ Admin và Quản trị viên thấy mục này.</p>
+  ${unrated.length ? `<div class="banner warn">${icon("clock")}<div><b>${unrated.length} VĐV chưa phân loại:</b> ${unrated.map((p) => esc(p.name)).join(", ")}</div></div>` : ""}
+  ${old.length ? `<div class="banner info">${icon("swap")}<div class="grow"><b>${old.length} VĐV</b> đang dùng điểm tạm quy đổi từ thang cũ (${oldScale}). Kiểm tra rồi bấm lưu để chuyển hẳn sang thang 10, hoặc chấm lại từng người.
+      <div><button class="btn sm" id="skillMigrate" style="margin-top:6px">${icon("save")} Lưu điểm quy đổi cho ${old.length} VĐV</button></div></div></div>` : ""}
+  <div class="card flush" id="skillList">
+    ${list.map((p) => {
+      const s = info.get(p.id);
+      const tag = s.src === "none" ? ` <span class="tag warn">Chưa phân loại</span>`
+        : s.src === "old" ? ` <span class="tag muted">tạm quy đổi từ “${esc(s.oldLabel)}”</span>` : "";
+      return `<div class="lvrow ${s.src === "none" ? "unrated" : ""}"><span class="pname">${esc(p.name)}${tag}</span>${skillSelect(p.id)}</div>`;
+    }).join("") || `<p class="pad muted">Chưa có VĐV.</p>`}
+  </div>`;
+}
 
 // Hàng chờ duyệt trận: cũ nhất lên trước
 function renderMatchQueue() {
@@ -96,14 +119,7 @@ export function renderAdmin() {
     <button class="btn">Lưu cài đặt</button>
   </form>
 
-  <h3 class="h3">${icon("sliders")} Trình độ VĐV</h3>
-  <p class="hint">Dùng để chia đội cân bằng khi bốc cặp (mạnh nhất + yếu nhất gặp 2 người ở giữa). Chỉ Admin và Quản trị viên thấy mục này. VĐV mới mặc định <b>Trung bình</b>.</p>
-  <div class="card flush" id="levelList">
-    ${sortedPlayers(true).map((p) => `<div class="lvrow"><span class="pname">${esc(p.name)}</span>
-      <select class="select" data-level="${p.id}" aria-label="Trình độ ${esc(p.name)}">
-        ${LEVELS.map((l) => `<option value="${l.v}" ${levelOf(p.id) === l.v ? "selected" : ""}>${l.label}</option>`).join("")}
-      </select></div>`).join("") || `<p class="pad muted">Chưa có VĐV.</p>`}
-  </div>
+  ${skillSection()}
 
   <h3 class="h3">${icon("database")} Dữ liệu</h3>
   <div class="card stack-s">
@@ -165,17 +181,23 @@ export function bindAdmin(el) {
     run(() => b.set("settings", "app", data), "Đã lưu cài đặt");
   });
 
-  el.querySelectorAll("[data-level]").forEach((s) => s.addEventListener("change", () => {
-    const pid = s.dataset.level;
-    const lv = LEVELS.find((l) => l.v === Number(s.value));
-    run(() => b.set("staff", "levels", { [pid]: lv.v }), `${pname(pid)}: ${lv.label}`);
-  }));
+  bindSkillSelects(el);
+  // Chuyển hẳn điểm quy đổi từ thang cũ sang staff/skills (một lần ghi)
+  el.querySelector("#skillMigrate")?.addEventListener("click", async (e) => {
+    const data = {};
+    for (const p of sortedPlayers(true)) { const s = skillInfo(p.id); if (s.src === "old") data[p.id] = s.v; }
+    const n = Object.keys(data).length;
+    if (!n || !(await confirmBox(`Lưu điểm quy đổi cho ${n} VĐV? Sau đó vẫn chấm lại từng người được.`, "Lưu"))) return;
+    e.target.disabled = true;
+    run(() => b.set("staff", "skills", data), `Đã lưu điểm cho ${n} VĐV`);
+  });
 
   el.querySelector("#importExcel").addEventListener("click", importExcel);
   el.querySelector("#expCsv").addEventListener("click", exportCsv);
   el.querySelector("#expJson").addEventListener("click", () => {
-    const { id, _pending, ...levels } = store.levels || {};
-    const data = { exportedAt: new Date().toISOString(), players: store.players, matches: store.matches, settings: store.settings, levels };
+    const clean = ({ id, _pending, ...rest } = {}) => rest;
+    const data = { exportedAt: new Date().toISOString(), players: store.players, matches: store.matches, settings: store.settings,
+      skills: clean(store.skills), levels: clean(store.levels) };
     download(`caulong-san8-${todayISO()}.json`, JSON.stringify(data, null, 1), "application/json");
   });
   el.querySelector("#impJson").addEventListener("change", (e) => restoreJson(e.target.files?.[0]));
@@ -272,6 +294,7 @@ async function restoreJson(file) {
     ...data.players.map((p) => ({ type: "set", col: "players", id: p.id, data: strip(p) })),
     ...data.matches.map((m) => ({ type: "set", col: "matches", id: m.id, data: { ...strip(m), status: matchStatus(m), createdBy: m.createdBy || store.user.uid } }))
   ];
+  if (data.skills && typeof data.skills === "object") ops.push({ type: "set", col: "staff", id: "skills", data: data.skills });
   if (data.levels && typeof data.levels === "object") ops.push({ type: "set", col: "staff", id: "levels", data: data.levels });
   try { await store.backend.batch(ops); toast("Đã khôi phục dữ liệu"); } catch (e) { toast(store.backend.errorText(e), "err"); }
 }

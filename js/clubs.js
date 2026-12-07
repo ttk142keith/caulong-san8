@@ -9,7 +9,7 @@ export function rolesOf(p) {
 export function sportsBackend(base, id) {
   const scoped = Object.create(base);
   const path = col => id === HOME || col === "users" ? col : "clubs/" + id + "/" + col;
-  for (const name of ["watchDoc","watchCol","newId","add","set","update","remove"]) {
+  for (const name of ["watchDoc","watchCol","newId","add","set","update","remove","transact"]) {
     scoped[name] = (col, ...args) => base[name](path(col), ...args);
   }
   scoped.batch = ops => base.batch(ops.map(op => ({ ...op, col: path(op.col) })));

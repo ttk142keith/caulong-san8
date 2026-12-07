@@ -142,6 +142,12 @@ export const backend = {
     state[col][id] = { ...patchFields(state[col][id], patch), updatedAt: Date.now() }; emit();
   },
   async remove(col, id) { if (state[col]) delete state[col][id]; emit(); },
+  async transact(col, id, fn) {
+    await delay();
+    const next = fn(pub(col, id));
+    if (next) { const c = (state[col] ??= {}); c[id] = { ...(c[id] || {}), ...next }; emit(); }
+    return next;
+  },
   async batch(ops) {
     for (const op of ops) {
       state[op.col] ??= {};

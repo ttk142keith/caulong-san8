@@ -201,6 +201,7 @@ service cloud.firestore {
     }
 
     // ----- Trình độ VĐV (dùng để chia đội khi bốc cặp) -----
+    // staff/skills: điểm 1–10 (từ 12/2026) · staff/levels: thang cũ 4 mức, chỉ còn dùng để quy đổi.
     // Mọi thành viên đã duyệt đọc được (máy bấm bốc cần trình độ để chia đội cân bằng);
     // app chỉ hiện trình độ cho Admin / Quản trị viên. Chỉ ban quản trị được chỉnh.
     match /staff/{id} {

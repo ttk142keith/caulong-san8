@@ -36,12 +36,18 @@ Xếp hạng (từ 12/2026): cộng dồn **điểm tích lũy** của mọi tr�
 
 ### Bốc cặp thi đấu (tab **Bốc thăm** ở thanh dưới)
 
-- **Điểm danh** (mọi thành viên): chọn những người có mặt; người đến muộn / về sớm thì điểm danh lại. Thêm VĐV mới ngay tại đây, trình độ mặc định *Trung bình*.
+- **Điểm danh** (mọi thành viên): chọn những người có mặt; người đến muộn / về sớm thì điểm danh lại. Thêm VĐV mới ngay tại đây: Admin / Quản trị viên được hỏi chấm điểm luôn (bấm *Để sau* nếu chưa biết); thành viên thêm thì người đó ở trạng thái *Chưa phân loại*.
 - **Bốc trận** (mọi thành viên): *Bốc trận tiếp* (1 trận) hoặc *Bốc cả lượt* (đủ để mọi người được vào sân, 8 người = 2 trận). Mỗi trận trong hàng chờ có nút đưa lên / xuống (tự đổi thứ tự đấu), bốc lại, bỏ.
+- **Bốc lại** khi chưa vừa ý hoặc gặp lại đúng 4 người cũ (trận đó hiện cảnh báo *Đúng 4 người này đã cùng sân hôm nay*):
+  - Nút 🔀 trên một trận: ưu tiên ra nhóm 4 người khác; nếu 4 người đó bắt buộc vào sân (ít trận nhất, hoặc người còn lại đã có trận phía sau trong hàng chờ) thì đổi cách chia đội. Bấm nhiều lần không quay lại cách đã bỏ (nhớ tối đa 12 cách); thử hết thì bắt đầu vòng mới.
+  - **Bốc lại cả lượt** (hiện trên các trận bốc cùng một lần *Bốc cả lượt*): bốc lại mọi trận của lượt, tránh tất cả các nhóm cũ của lượt đó, nên ra nhóm người mới.
+- **Nhiều máy bấm cùng lúc**: mọi thao tác trong khung *Buổi hôm nay* ghi theo kiểu giao dịch (transaction) của Firestore — đọc bản mới nhất trên máy chủ rồi mới ghi, nên không ai bị mất kết quả. Nếu người khác vừa bốc thêm trận / vừa bốc lại đúng trận đó thì người bấm sau được báo để xem lại, không bốc chồng. Điểm danh chỉ áp phần mình thêm / bỏ lên danh sách mới nhất. Lúc mất mạng thì ghi thẳng như trước (lưu trên máy, tự đồng bộ khi có mạng).
 - **Nút người ở góc trên bên phải**: menu Quản trị (ban quản trị, kèm số việc cần duyệt), Tài khoản / đổi mật khẩu / trận đã gửi, Đăng xuất.
 - **Nhập tỷ số**: mở màn Nhập trận với 2 đội điền sẵn; lưu xong trận tự rời hàng chờ.
-- Cách bốc: người ít trận nhất trong buổi vào sân trước (chênh nhau tối đa 1 trận) → vừa đấu trận trước thì được nghỉ nếu còn người chờ → trộn người, không để đúng 4 người cứ đánh lại với nhau → chia đội có tổng trình độ chênh ít nhất (mạnh nhất + yếu nhất gặp 2 người ở giữa), tránh lặp cặp đồng đội. Người đến muộn được tính bù số trận bằng người ít trận nhất đang có mặt.
-- **Trình độ** (Rất mạnh / Mạnh / Trung bình / Yếu): chỉ Admin và Quản trị viên thấy và chỉnh trên giao diện, ở **nút người (góc trên bên phải) → Quản trị → Trình độ VĐV** hoặc trang VĐV → nút ⋯. Lưu ở `staff/levels`; máy của thành viên vẫn tải về để bốc chia đội cân bằng (không hiện ra), nên người rành kỹ thuật có thể xem được dữ liệu thô.
+- Cách bốc (từ 12/2026): người ít trận nhất trong buổi vào sân trước (chênh nhau tối đa 1 trận) → chọn 4 người và chia 2 đội sao cho **điểm trung bình hai đội gần nhau nhất** (độ chênh phạt theo bình phương: chênh 0,5 điểm gần như không đáng kể, chênh từ 1,5–2 điểm bị tránh tối đa; khi 4 người còn lại chắc chắn vào trận kế, ví dụ trận 2 của lượt 8 người, app tính luôn độ cân bằng của trận đó) → sau đó mới xét: vừa đấu trận trước thì được nghỉ nếu còn người chờ, trộn người, hạn chế đúng 4 người đánh lại với nhau, tránh lặp cặp đồng đội. Người đến muộn được tính bù số trận bằng người ít trận nhất đang có mặt.
+- **Trình độ — điểm 1 đến 10** (gợi ý: 1–2 mới chơi · 3–4 yếu · 5–6 trung bình · 7–8 mạnh · 9–10 rất mạnh): chỉ Admin và Quản trị viên thấy và chỉnh trên giao diện, ở **nút người (góc trên bên phải) → Quản trị → Trình độ VĐV** hoặc trang VĐV → nút ⋯. Lưu ở `staff/skills`; máy của thành viên vẫn tải về để bốc chia đội cân bằng (không hiện ra), nên người rành kỹ thuật có thể xem được dữ liệu thô.
+  - **Chưa phân loại**: người chưa được chấm điểm được tính tạm 5 điểm khi bốc. Ban quản trị thấy cảnh báo ở danh sách Trình độ VĐV và trong khung *Buổi hôm nay* (dấu **?** cạnh tên, nút **Chấm điểm ngay**), dòng *Điểm TB* dưới mỗi trận cũng ghi rõ ai đang tính tạm.
+  - **Thang cũ 4 mức** (`staff/levels`) được quy đổi tạm: Yếu 3 · Trung bình 5 · Mạnh 7 · Rất mạnh 9. Danh sách Trình độ VĐV ghi *tạm quy đổi từ “…”* và có nút **Lưu điểm quy đổi** để chuyển hẳn sang thang 10 một lần. Không cần dán lại `firestore.rules` (luật `staff/{id}` đã bao cả tài liệu mới).
 - Dữ liệu buổi lưu ở `sessions/{YYYY-MM-DD}`. **Cần dán lại `firestore.rules` mới vào Firebase Console** (Firestore → Rules → Publish) thì tính năng này mới chạy trên bản thật.
 
 ---
@@ -91,6 +97,8 @@ rồi mở http://localhost:5178
 3. Repo → **Settings → Pages** → Source: *Deploy from a branch* → Branch `main`, thư mục `/ (root)` → Save. Sau ~1 phút có link `https://<tai-khoan>.github.io/caulong-san8/`.
 4. Quay lại Firebase: **Authentication → Settings → Authorized domains → Add domain** → thêm `<tai-khoan>.github.io`.
 
+**Mỗi lần cập nhật code lên GitHub:** mở `index.html`, **đổi số phiên bản** ở dòng `css/style.css?v=…` (vd `2026-12-07.1` → `2026-12-15.1`, cùng ngày thì tăng số cuối) rồi mới tải lên. Mọi file JS/CSS được nạp kèm số này, nên trình duyệt tải đủ một bộ file mới thay vì trộn với file cũ còn trong bộ nhớ đệm (GitHub Pages cho giữ tới 10 phút) — tránh trắng trang ngay sau khi cập nhật. Máy đang mở trang cũ vẫn chạy bản cũ cho tới khi tải lại (tối đa ~10 phút sau mới thấy bản mới). Xem phiên bản đang chạy: nút người ở góc trên bên phải → dòng cuối menu. Thêm file JS mới vào `js/` thì thêm tên file vào danh sách `FILES` trong `index.html`.
+
 ## 4. Lần đầu sử dụng
 
 1. Mở link, chọn **Đăng ký** với tên đăng nhập **`admin`** → tài khoản này tự động là admin (đã duyệt).
@@ -115,7 +123,7 @@ rồi mở http://localhost:5178
 
 ```
 web/
-├── index.html            # trang chính
+├── index.html            # trang chính + SỐ PHIÊN BẢN (đổi mỗi lần cập nhật code)
 ├── css/style.css         # giao diện (tự đổi sáng/tối theo điện thoại)
 ├── js/config.js          # ⚙️ cấu hình Firebase — sửa file này
 ├── js/app.js             # khởi động, điều hướng, phân quyền

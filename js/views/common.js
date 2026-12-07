@@ -1,7 +1,8 @@
-import { store, pname, canEditMatch, matchStatus, isStaff, reviewFields, scoring } from "../store.js";
+import { store, pname, canEditMatch, matchStatus, isStaff, reviewFields, scoring, skillInfo, saveSkill } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, sideIds, matchPoints } from "../stats.js";
 import { esc, toast, promptBox } from "../util.js";
+import { SKILLS, SKILL_GUIDE, isSkill } from "../draw.js";
 
 // Tên người gửi trận; ban quản trị thấy thêm @tên đăng nhập thật (tên hiển thị có thể tự đổi)
 export function senderLabel(m) {
@@ -81,4 +82,51 @@ export async function rejectMatch(id) {
     toast("Đã từ chối trận");
     return true;
   } catch (e) { toast(store.backend.errorText(e), "err"); return false; }
+}
+
+// ----- Trình độ VĐV: điểm 1–10 (chỉ ban quản trị thấy và chỉnh) -----
+// Nhãn ngắn: "7/10" hoặc "Chưa phân loại"
+export function skillText(pid) {
+  const v = skillInfo(pid).v;
+  return v == null ? "Chưa phân loại" : `${v}/10`;
+}
+// Thẻ trình độ trên trang VĐV
+export function skillTag(pid) {
+  const s = skillInfo(pid);
+  if (s.src === "none") return `<span class="tag warn" title="Chỉ Admin và Quản trị viên thấy">Chưa phân loại trình độ</span>`;
+  return `<span class="tag lv" title="Chỉ Admin và Quản trị viên thấy">Trình độ: ${s.v}/10</span>`
+    + (s.src === "old" ? ` <span class="tag muted">tạm quy đổi từ “${esc(s.oldLabel)}”</span>` : "");
+}
+// Ô chọn điểm (danh sách Trình độ VĐV, khung chấm nhanh khi điểm danh); gắn sự kiện bằng bindSkillSelects
+export function skillSelect(pid) {
+  const s = skillInfo(pid);
+  return `<select class="select" data-skill="${esc(pid)}" aria-label="Trình độ ${esc(pname(pid))}">
+    ${s.v == null ? `<option value="" selected disabled>Chưa chấm</option>` : ""}
+    ${SKILLS.map((v) => `<option value="${v}" ${s.v === v ? "selected" : ""}>${v} điểm</option>`).join("")}
+  </select>`;
+}
+export function bindSkillSelects(root) {
+  root.querySelectorAll("[data-skill]").forEach((s) => s.addEventListener("change", async () => {
+    const pid = s.dataset.skill, v = Number(s.value);
+    if (!isSkill(v)) return;
+    try { await saveSkill(pid, v); toast(`${pname(pid)}: ${v}/10`); }
+    catch (e) { toast(store.backend.errorText(e), "err"); }
+  }));
+}
+// Hộp chọn điểm cho 1 VĐV; trả về số 1–10 hoặc null nếu bỏ qua
+export function pickSkill(name, current = null, skipText = "Hủy") {
+  return new Promise((resolve) => {
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `<div class="modal sheet" role="dialog" aria-modal="true"><h3>Trình độ · ${esc(name)}</h3>
+      <p class="small muted">Chấm điểm từ 1 đến 10 để app chia đội cân bằng khi bốc cặp. Thành viên không thấy thông tin này.</p>
+      <div class="skill-grid">${SKILLS.map((v) => `<button type="button" class="btn ${v === current ? "primary" : ""}" data-v="${v}">${v}</button>`).join("")}</div>
+      <p class="hint">${SKILL_GUIDE}</p>
+      <button type="button" class="btn ghost block" data-cancel>${esc(skipText)}</button></div>`;
+    wrap.addEventListener("click", (e) => {
+      const v = e.target.closest("[data-v]")?.dataset.v;
+      if (v || e.target === wrap || e.target.closest("[data-cancel]")) { wrap.remove(); resolve(v ? Number(v) : null); }
+    });
+    document.body.appendChild(wrap);
+  });
 }

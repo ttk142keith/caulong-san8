@@ -115,6 +115,7 @@ function accountMenu() {
     ${staff ? `<a role="menuitem" href="#/admin">${icon("shield")}<span>Quản trị</span>${n ? `<b class="badge">${n}</b>` : ""}</a>` : ""}
     <a role="menuitem" href="#/me">${icon("user")}<span>${staff ? "Tài khoản, đổi mật khẩu" : "Tài khoản, trận đã gửi"}</span>${!staff && n ? `<b class="badge">${n}</b>` : ""}</a>
     <button type="button" role="menuitem" data-logout>${icon("logout")}<span>Đăng xuất</span></button>
+    ${window.APP_VERSION ? `<div class="acct-ver">Phiên bản ${esc(window.APP_VERSION)}</div>` : ""}
   </div>`;
   const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
@@ -161,8 +162,10 @@ function startData() {
   unsubs.push(b.watchCol("matches", (x) => { ok(); store.matches = x; store.loaded.matches = true; render(); }, dataErr));
   unsubs.push(b.watchDoc("settings", "app", (x) => { store.settings = { minMatches: 5, ...DEFAULT_SCORING, ...(x || {}) }; render(); }, dataErr));
   if (account.role === "admin") unsubs.push(b.watchCol("users", (x) => { store.users = x; render(); }, dataErr));
-  // Trình độ VĐV: mọi máy đều tải để bốc cặp chia đội cân bằng; chỉ ban quản trị thấy / chỉnh trên giao diện
-  store.levels = {};
+  // Trình độ VĐV (điểm 1–10): mọi máy đều tải để bốc cặp chia đội cân bằng; chỉ ban quản trị thấy / chỉnh trên giao diện.
+  // staff/levels là thang cũ 4 mức, chỉ còn dùng để quy đổi tạm cho người chưa có điểm mới.
+  store.skills = {}; store.levels = {};
+  unsubs.push(b.watchDoc("staff", "skills", (x) => { store.skills = x || {}; render(); }, softErr));
   unsubs.push(b.watchDoc("staff", "levels", (x) => { store.levels = x || {}; render(); }, softErr));
   watchSession();
 }

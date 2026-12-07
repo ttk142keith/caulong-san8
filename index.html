@@ -10,11 +10,49 @@
   <title>Cầu lông Sân 8</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏸</text></svg>">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/style.css">
+  <!-- PHIÊN BẢN: mỗi lần đưa code mới lên GitHub, đổi số ?v= ở dòng dưới đây (chỉ một chỗ này). -->
+  <link rel="stylesheet" id="appCss" href="css/style.css?v=2026-12-07.1">
 </head>
 <body>
   <div id="app"></div>
   <noscript>Vui lòng bật JavaScript để sử dụng ứng dụng.</noscript>
-  <script type="module" src="js/app.js"></script>
+  <script>
+    // Nạp mọi file JS kèm số phiên bản ?v= lấy từ dòng css ở trên (qua import map). Đổi số phiên bản thì đường dẫn
+    // mọi file đều mới, nên trình duyệt luôn tải đủ một bộ file cùng phiên bản thay vì trộn file mới với file cũ
+    // còn trong bộ nhớ đệm (GitHub Pages cho giữ tới 10 phút) — nguyên nhân trắng trang sau khi cập nhật.
+    // Thêm file JS mới vào thư mục js/ thì thêm tên file vào FILES.
+    (function () {
+      var FILES = ["app", "backend-demo", "backend-firebase", "clubs", "config", "draw", "icons", "seed-data", "stats", "store", "util",
+        "views/admin", "views/auth", "views/common", "views/draw", "views/form", "views/matches", "views/me", "views/players",
+        "views/rank", "views/session"];
+      var v = new URL(document.getElementById("appCss").href).searchParams.get("v") || "";
+      window.APP_VERSION = v;
+      // Trình duyệt quá cũ không có import map: nạp như trước (không kèm phiên bản) để không nạp trùng file
+      var q = v && window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("importmap")
+        ? "?v=" + encodeURIComponent(v) : "";
+      if (q) {
+        var imports = {};
+        FILES.forEach(function (f) { imports["./js/" + f + ".js"] = "./js/" + f + ".js" + q; });
+        var map = document.createElement("script");
+        map.type = "importmap";
+        map.textContent = JSON.stringify({ imports: imports });
+        document.body.appendChild(map);
+      }
+      // Không chạy được app (lỗi mạng, file hỏng): hiện nút tải lại thay vì để trắng trang
+      var root = document.getElementById("app");
+      function fail() {
+        if (root.firstChild) return;
+        root.innerHTML = '<div class="center-screen boot-fail"><div><p>Chưa tải được ứng dụng.<br>Kiểm tra kết nối mạng rồi tải lại trang.</p>'
+          + '<button type="button" class="btn primary" onclick="location.reload()">Tải lại trang</button></div></div>';
+      }
+      var app = document.createElement("script");
+      app.type = "module";
+      app.src = "js/app.js" + q;
+      app.onerror = fail;
+      window.addEventListener("error", fail);
+      setTimeout(fail, 15000);
+      document.body.appendChild(app);
+    })();
+  </script>
 </body>
 </html>

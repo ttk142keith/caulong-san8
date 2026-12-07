@@ -1,6 +1,6 @@
 import { viCompare } from "./util.js";
 import { scoringFrom, DEFAULT_SCORING } from "./stats.js";
-import { DEFAULT_LEVEL } from "./draw.js";
+import { DEFAULT_SKILL, OLD_LEVELS, isSkill } from "./draw.js";
 
 export const store = {
   backend: null,
@@ -12,7 +12,8 @@ export const store = {
   settings: { minMatches: 5, ...DEFAULT_SCORING },
   session: null,     // sessions/{ngày hôm nay}: người có mặt + hàng chờ trận đã bốc
   sessionDay: "",
-  levels: {},        // staff/levels: trình độ VĐV — dùng khi bốc cặp; chỉ Admin / Quản trị viên thấy và chỉnh trên giao diện
+  skills: {},        // staff/skills: điểm trình độ VĐV 1–10 — dùng khi bốc cặp; chỉ Admin / Quản trị viên thấy và chỉnh trên giao diện
+  levels: {},        // staff/levels: trình độ thang cũ 4 mức (trước 12/2026) — chỉ để quy đổi cho người chưa có điểm mới
   loaded: { players: false, matches: false }
 };
 
@@ -34,8 +35,20 @@ export function pname(pid, map = playersById()) {
 // Cách tính điểm xếp hạng hiện tại (admin chỉnh trong Quản trị → Cài đặt)
 export const scoring = () => scoringFrom(store.settings);
 
-// Trình độ VĐV (1 Yếu … 4 Rất mạnh); chưa đặt = Trung bình
-export const levelOf = (pid) => Number(store.levels?.[pid]) || DEFAULT_LEVEL;
+// ----- Trình độ VĐV: điểm 1–10 -----
+// src: "new" (đã chấm theo thang 10) · "old" (tạm quy đổi từ mức cũ) · "none" (chưa phân loại)
+export function skillInfo(pid) {
+  const v = Number(store.skills?.[pid]);
+  if (isSkill(v)) return { v, src: "new" };
+  const old = OLD_LEVELS[Number(store.levels?.[pid])];
+  if (old) return { v: old.skill, src: "old", oldLabel: old.label };
+  return { v: null, src: "none" };
+}
+export const skillOf = (pid) => skillInfo(pid).v;                // null = chưa phân loại
+export const isUnrated = (pid) => skillOf(pid) == null;
+export const drawSkill = (pid) => skillOf(pid) ?? DEFAULT_SKILL; // điểm dùng khi bốc (chưa chấm: tạm 5)
+// Ghi điểm trình độ (chỉ ban quản trị)
+export const saveSkill = (pid, v) => store.backend.set("staff", "skills", { [pid]: v });
 
 export const sortedPlayers = (onlyActive = false) =>
   store.players.filter((p) => !onlyActive || p.active !== false).sort((a, b) => viCompare(a.name, b.name));
