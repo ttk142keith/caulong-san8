@@ -1,4 +1,4 @@
-import { store, pname, canEditMatch, matchStatus, isStaff, reviewFields, scoring, skillInfo, saveSkill } from "../store.js";
+import { store, pname, canEditMatch, matchStatus, isStaff, reviewFields, scoring, skillInfo, saveSkill, isFemale, saveFemale } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { matchResult, sideIds, matchPoints } from "../stats.js";
 import { esc, toast, promptBox } from "../util.js";
@@ -112,6 +112,34 @@ export function bindSkillSelects(root) {
     try { await saveSkill(pid, v); toast(`${pname(pid)}: ${v}/10`); }
     catch (e) { toast(store.backend.errorText(e), "err"); }
   }));
+}
+// ----- VĐV nữ (ban quản trị đánh dấu; mọi người thấy nhãn "Nữ") -----
+export const femTag = (pid) => (isFemale(pid) ? ` <span class="tag fem">Nữ</span>` : "");
+// Ô đánh dấu Nữ (danh sách Trình độ VĐV, khung chấm nhanh); gắn sự kiện bằng bindFemaleToggles
+export function femaleToggle(pid) {
+  return `<label class="ftoggle" title="Đánh dấu VĐV nữ"><input type="checkbox" data-female="${esc(pid)}" ${isFemale(pid) ? "checked" : ""}> Nữ</label>`;
+}
+export function bindFemaleToggles(root) {
+  root.querySelectorAll("[data-female]").forEach((c) => c.addEventListener("change", async () => {
+    const pid = c.dataset.female;
+    try { await saveFemale(pid, c.checked); toast(`${pname(pid)}: ${c.checked ? "Nữ" : "Nam"}`); }
+    catch (e) { c.checked = !c.checked; toast(store.backend.errorText(e), "err"); }
+  }));
+}
+// Hỏi giới tính khi thêm VĐV mới; trả về true (nữ), false (nam) hoặc null nếu bỏ qua
+export function askFemale(name) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement("div");
+    wrap.className = "modal-wrap";
+    wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><h3>${esc(name)} là nam hay nữ?</h3>
+      <p class="small muted">Khi bốc cặp, app ưu tiên đôi nam–nữ gặp đôi nam–nữ và xoay vòng người đánh cặp với nữ.</p>
+      <div class="row gap end"><button type="button" class="btn" data-v="0">Nam</button><button type="button" class="btn primary" data-v="1">Nữ</button></div></div>`;
+    wrap.addEventListener("click", (e) => {
+      const v = e.target.closest("[data-v]")?.dataset.v;
+      if (v != null || e.target === wrap) { wrap.remove(); resolve(v == null ? null : v === "1"); }
+    });
+    document.body.appendChild(wrap);
+  });
 }
 // Hộp chọn điểm cho 1 VĐV; trả về số 1–10 hoặc null nếu bỏ qua
 export function pickSkill(name, current = null, skipText = "Hủy") {

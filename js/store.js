@@ -50,6 +50,11 @@ export const drawSkill = (pid) => skillOf(pid) ?? DEFAULT_SKILL; // điểm dùn
 // Ghi điểm trình độ (chỉ ban quản trị)
 export const saveSkill = (pid, v) => store.backend.set("staff", "skills", { [pid]: v });
 
+// ----- VĐV nữ (từ 10/12/2026): trường female trên hồ sơ VĐV (players). Không có = nam. Mọi người đều thấy. -----
+// Khi bốc: ưu tiên hai đội có số nữ bằng nhau và xoay vòng nam đánh cặp với nữ (xem js/draw.js).
+export const isFemale = (pid, map = playersById()) => map.get(pid)?.female === true;
+export const saveFemale = (pid, on) => store.backend.update("players", pid, { female: !!on });
+
 export const sortedPlayers = (onlyActive = false) =>
   store.players.filter((p) => !onlyActive || p.active !== false).sort((a, b) => viCompare(a.name, b.name));
 

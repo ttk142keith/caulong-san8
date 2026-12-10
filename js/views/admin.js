@@ -6,7 +6,7 @@ import { matchResult, matchOrder, DEFAULT_SCORING } from "../stats.js";
 import { esc, fmtDate, fmtTime, toast, confirmBox, download, fold, todayISO } from "../util.js";
 import { render as rerender } from "../app.js";
 import { SEED_MATCHES } from "../seed-data.js";
-import { matchCard, approveMatches, rejectMatch, skillSelect, bindSkillSelects } from "./common.js";
+import { matchCard, approveMatches, rejectMatch, skillSelect, bindSkillSelects, femaleToggle, bindFemaleToggles } from "./common.js";
 
 const MATCH_STATUS = { approved: "Đã duyệt", pending: "Chờ duyệt", rejected: "Từ chối" };
 
@@ -20,6 +20,7 @@ function skillSection() {
   return `
   <h3 class="h3">${icon("sliders")} Trình độ VĐV</h3>
   <p class="hint">Chấm điểm từ 1 đến 10 — ${SKILL_GUIDE}. Khi bốc cặp, app chia 2 đội sao cho <b>điểm trung bình hai đội gần nhau nhất</b>. Người chưa phân loại được tính tạm ${DEFAULT_SKILL} điểm. Chỉ Admin và Quản trị viên thấy mục này.</p>
+  <p class="hint">Đánh dấu <b>Nữ</b>: khi bốc, app ưu tiên hai đội có số nữ bằng nhau (2 nữ thì đôi nam–nữ gặp đôi nam–nữ) và xoay vòng nam đánh cặp với nữ cho đều. Nhãn Nữ mọi người đều thấy.</p>
   ${unrated.length ? `<div class="banner warn">${icon("clock")}<div><b>${unrated.length} VĐV chưa phân loại:</b> ${unrated.map((p) => esc(p.name)).join(", ")}</div></div>` : ""}
   ${old.length ? `<div class="banner info">${icon("swap")}<div class="grow"><b>${old.length} VĐV</b> đang dùng điểm tạm quy đổi từ thang cũ (${oldScale}). Kiểm tra rồi bấm lưu để chuyển hẳn sang thang 10, hoặc chấm lại từng người.
       <div><button class="btn sm" id="skillMigrate" style="margin-top:6px">${icon("save")} Lưu điểm quy đổi cho ${old.length} VĐV</button></div></div></div>` : ""}
@@ -28,7 +29,7 @@ function skillSection() {
       const s = info.get(p.id);
       const tag = s.src === "none" ? ` <span class="tag warn">Chưa phân loại</span>`
         : s.src === "old" ? ` <span class="tag muted">tạm quy đổi từ “${esc(s.oldLabel)}”</span>` : "";
-      return `<div class="lvrow ${s.src === "none" ? "unrated" : ""}"><span class="pname">${esc(p.name)}${tag}</span>${skillSelect(p.id)}</div>`;
+      return `<div class="lvrow ${s.src === "none" ? "unrated" : ""}"><span class="pname">${esc(p.name)}${tag}</span>${femaleToggle(p.id)}${skillSelect(p.id)}</div>`;
     }).join("") || `<p class="pad muted">Chưa có VĐV.</p>`}
   </div>`;
 }
@@ -182,6 +183,7 @@ export function bindAdmin(el) {
   });
 
   bindSkillSelects(el);
+  bindFemaleToggles(el);
   // Chuyển hẳn điểm quy đổi từ thang cũ sang staff/skills (một lần ghi)
   el.querySelector("#skillMigrate")?.addEventListener("click", async (e) => {
     const data = {};

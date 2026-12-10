@@ -3,14 +3,14 @@
 //   - Riêng Admin / Quản trị viên thấy điểm trung bình mỗi đội, người chưa phân loại trình độ và chấm điểm ngay tại đây
 //     (thành viên không thấy trình độ trên giao diện).
 // Trận trong hàng chờ tự biến mất khi đã có trận cùng 2 đội được nhập tỷ số trong ngày.
-import { store, playersById, pname, isStaff, liveMatches, sortedPlayers, drawSkill, isUnrated, saveSkill } from "../store.js";
+import { store, playersById, pname, isStaff, liveMatches, sortedPlayers, drawSkill, isUnrated, saveSkill, isFemale } from "../store.js";
 import { icon } from "../icons.js";
 import { matchOrder } from "../stats.js";
 import { esc, fmtDate, todayISO, toast, promptBox, fold } from "../util.js";
 import { go } from "../app.js";
 import { drawMatch, splitQueue, dayLoad, lateOffset, sameTeams, playersOf, teamAvg, fmtSkill, teamsKey, teamsFromKey, DEFAULT_SKILL, SKILL_GUIDE } from "../draw.js";
 import { startFromDraw } from "./form.js";
-import { pickSkill, skillSelect, bindSkillSelects } from "./common.js";
+import { pickSkill, skillSelect, bindSkillSelects, femaleToggle, bindFemaleToggles, askFemale } from "./common.js";
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 // Số cách chia đã bỏ được nhớ cho mỗi trận khi bốc lại (để bấm nhiều lần không quay về cách cũ)
@@ -48,7 +48,7 @@ export function renderSession() {
 
   const chips = c.present.map((pid) => {
     const q = staff && isUnrated(pid);
-    return `<span class="pchip ${q ? "unrated" : ""}"${q ? ` title="Chưa phân loại trình độ"` : ""}>${esc(pname(pid, c.map))}${q ? `<i>?</i>` : ""}<b title="Số trận đã đấu hôm nay">${L.played(pid)}</b>${c.offsets[pid] ? `<small>muộn</small>` : ""}</span>`;
+    return `<span class="pchip ${q ? "unrated" : ""}"${q ? ` title="Chưa phân loại trình độ"` : ""}>${esc(pname(pid, c.map))}${isFemale(pid, c.map) ? `<em title="VĐV nữ">nữ</em>` : ""}${q ? `<i>?</i>` : ""}<b title="Số trận đã đấu hôm nay">${L.played(pid)}</b>${c.offsets[pid] ? `<small>muộn</small>` : ""}</span>`;
   }).join("");
 
   // Các trận bốc cùng một lần "Bốc cả lượt" được bốc lại cùng nhau
@@ -118,7 +118,7 @@ export function renderSession() {
     ${rateBanner}
     ${n ? `<div class="qlist">${items}</div>` : ""}
     ${actions}
-    ${c.present.length ? `<p class="hint">Số cạnh tên: số trận đã đấu hôm nay. Ai ít trận hơn được vào sân trước; vừa đấu xong thì được nghỉ nếu còn người chờ. Hai đội được chia sao cho trình độ trung bình gần nhau nhất. Chưa vừa ý hoặc gặp lại đúng 4 người cũ: bấm ${icon("shuffle")} để bốc lại trận đó, hoặc <b>Bốc lại cả lượt</b> để đổi cả nhóm.</p>` : ""}
+    ${c.present.length ? `<p class="hint">Số cạnh tên: số trận đã đấu hôm nay. Ai ít trận hơn được vào sân trước; vừa đấu xong thường được nghỉ nếu còn người chờ. Hai đội được chia sao cho trình độ trung bình gần nhau, hạn chế gặp lại đồng đội và đối thủ cũ trong buổi.${c.present.some((p) => isFemale(p, c.map)) ? " Có VĐV nữ: ưu tiên hai đội có số nữ bằng nhau (đôi nam–nữ gặp đôi nam–nữ), nam được xoay vòng đánh cặp với nữ." : ""} Chưa vừa ý hoặc gặp lại đúng 4 người cũ: bấm ${icon("shuffle")} để bốc lại trận đó, hoặc <b>Bốc lại cả lượt</b> để đổi cả nhóm.</p>` : ""}
   </section>`;
 }
 
@@ -166,7 +166,7 @@ function indexOf(c, key) {
 const CHANGED = "Hàng chờ vừa được người khác cập nhật — xem lại rồi bấm tiếp nếu cần";
 
 function drawOne(c, history, avoid = []) {
-  return drawMatch({ present: c.present, history, offsets: c.offsets, skill: drawSkill, avoid });
+  return drawMatch({ present: c.present, history, offsets: c.offsets, skill: drawSkill, female: (p) => isFemale(p, c.map), avoid });
 }
 // Các cách chia đã bỏ của một trận trong hàng chờ
 const skipped = (q) => (q.skip || []).map(teamsFromKey);
@@ -307,10 +307,11 @@ function rateModal(pids) {
   wrap.innerHTML = `<div class="modal sheet" role="dialog" aria-modal="true">
     <h3>Chấm trình độ</h3>
     <p class="small muted">Chọn điểm từ 1 đến 10 — ${SKILL_GUIDE}. Lưu ngay khi chọn; thành viên không thấy.</p>
-    <div class="card flush">${pids.map((pid) => `<div class="lvrow"><span class="pname">${esc(pname(pid))}</span>${skillSelect(pid)}</div>`).join("")}</div>
+    <div class="card flush">${pids.map((pid) => `<div class="lvrow"><span class="pname">${esc(pname(pid))}</span>${femaleToggle(pid)}${skillSelect(pid)}</div>`).join("")}</div>
     <div class="row gap end"><button type="button" class="btn primary" data-close>Xong</button></div></div>`;
   wrap.addEventListener("click", (e) => { if (e.target === wrap || e.target.closest("[data-close]")) wrap.remove(); });
   bindSkillSelects(wrap);
+  bindFemaleToggles(wrap);
   document.body.appendChild(wrap);
 }
 
@@ -353,7 +354,9 @@ function checkinModal() {
       const dup = store.players.find((p) => fold(p.name) === fold(name));
       let pid = dup?.id;
       if (!dup) {
-        try { pid = await store.backend.add("players", { name, active: true, createdBy: store.user.uid }); }
+        // Ban quản trị chọn luôn nam / nữ (dùng khi bốc cặp); bỏ qua = nam, sửa sau ở Trình độ VĐV
+        const fem = staff ? await askFemale(name) : null;
+        try { pid = await store.backend.add("players", { name, active: true, createdBy: store.user.uid, ...(fem ? { female: true } : {}) }); }
         catch (err) { return toast(store.backend.errorText(err), "err"); }
         toast("Đã thêm VĐV " + name);
         // Ban quản trị chấm luôn trình độ cho người mới; bỏ qua thì người đó ở trạng thái "Chưa phân loại"

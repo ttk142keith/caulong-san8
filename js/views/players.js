@@ -1,9 +1,9 @@
-import { store, playersById, pname, isStaff, countedMatches, scoring, skillInfo, saveSkill } from "../store.js";
+import { store, playersById, pname, isStaff, countedMatches, scoring, skillInfo, saveSkill, saveFemale } from "../store.js";
 import { icon, medal } from "../icons.js";
 import { playerTable, relations, matchOrder, dayRankings } from "../stats.js";
 import { esc, pct, signed, dec, fold, toast, confirmBox, promptBox, viCompare } from "../util.js";
 import { render as rerender, go } from "../app.js";
-import { matchCard, skillTag, skillText, pickSkill } from "./common.js";
+import { matchCard, skillTag, skillText, pickSkill, femTag, askFemale } from "./common.js";
 
 let q = "";
 let showHidden = false;
@@ -31,7 +31,7 @@ function list() {
       const s = stats.get(p.id);
       return `<a class="prow" data-fold="${esc(fold(p.name))}" href="#/player/${p.id}">
         <div class="avatar">${esc((p.name || "?").slice(0, 1).toUpperCase())}</div>
-        <div class="pmain"><div class="pname">${esc(p.name)} ${p.active === false ? `<span class="tag muted">ẩn</span>` : ""}</div>
+        <div class="pmain"><div class="pname">${esc(p.name)}${femTag(p.id)} ${p.active === false ? `<span class="tag muted">ẩn</span>` : ""}</div>
           <div class="small muted">${s ? `<span class="nw">${s.played} trận</span> | <span class="nw">${s.won} thắng - ${s.lost} thua</span> | <span class="nw">${s.days} buổi</span>` : "Chưa thi đấu"}</div></div>
         <div class="pnum">${s ? `<div class="big">${pct(s.rate)}</div><div class="small ${s.diff >= 0 ? "pos" : "neg"}">${signed(s.diff)}</div>` : ""}</div>
       </a>`;
@@ -51,7 +51,8 @@ function bindList(el) {
     const name = await promptBox("Tên VĐV mới", "", "Thêm");
     if (!name) return;
     if (store.players.some((p) => fold(p.name) === fold(name))) return toast("Tên này đã có", "err");
-    try { await store.backend.add("players", { name, active: true, createdBy: store.user.uid }); toast("Đã thêm " + name); }
+    const fem = isStaff() ? await askFemale(name) : null;
+    try { await store.backend.add("players", { name, active: true, createdBy: store.user.uid, ...(fem ? { female: true } : {}) }); toast("Đã thêm " + name); }
     catch (e) { toast(store.backend.errorText(e), "err"); }
   });
 }
@@ -92,7 +93,7 @@ function detail(pid) {
   <div class="card hero">
     <div class="avatar lg">${esc(p.name.slice(0, 1).toUpperCase())}</div>
     <div class="grow">
-      <h2 class="h">${esc(p.name)} ${p.active === false ? `<span class="tag muted">ẩn</span>` : ""}</h2>
+      <h2 class="h">${esc(p.name)}${femTag(pid)} ${p.active === false ? `<span class="tag muted">ẩn</span>` : ""}</h2>
       ${isStaff() ? `<div class="small">${skillTag(pid)}</div>` : ""}
       <div class="muted small">${overall ? `Hạng ${overall.rank} tổng · ${overall.points} điểm` : "Chưa có trận nào được tính"}${overall?.title ? ` · <span class="tag ${overall.tk}">${overall.title}</span>` : ""}</div>
       ${streak > 1 ? `<div class="small ${kind === "W" ? "pos" : "neg"}">${kind === "W" ? icon("flame") + " Chuỗi thắng" : icon("trendDown") + " Chuỗi thua"} ${streak} trận</div>` : ""}
@@ -135,6 +136,7 @@ function adminMenu(pid) {
     <h3>${esc(p.name)}</h3>
     <button class="btn block" data-a="rename">${icon("pencil")} Đổi tên</button>
     <button class="btn block" data-a="level">${icon("sliders")} Trình độ: ${skillText(pid)}</button>
+    <button class="btn block" data-a="female">${icon("swap")} Giới tính: ${p.female === true ? "Nữ" : "Nam"} — đổi sang ${p.female === true ? "Nam" : "Nữ"}</button>
     <button class="btn block" data-a="toggle">${p.active === false ? icon("eye") + " Hiện lại" : icon("hide") + " Ẩn khỏi danh sách chọn"}</button>
     <button class="btn block" data-a="merge">${icon("link")} Gộp vào VĐV khác (trùng tên)</button>
     <button class="btn danger block" data-a="delete">${icon("trash")} Xóa VĐV</button>
@@ -159,6 +161,9 @@ function adminMenu(pid) {
         const v = await pickSkill(p.name, s.v);
         // Chọn lại đúng điểm đang quy đổi từ thang cũ cũng lưu, để chuyển hẳn sang thang 10
         if (v && (v !== s.v || s.src !== "new")) { await saveSkill(pid, v); toast(`${p.name}: ${v}/10`); }
+      } else if (a === "female") {
+        const on = p.female !== true;
+        await saveFemale(pid, on); toast(`${p.name}: ${on ? "Nữ" : "Nam"}`);
       } else if (a === "toggle") {
         await b.update("players", pid, { active: p.active === false }); toast("Đã cập nhật");
       } else if (a === "merge") {
